@@ -4,6 +4,7 @@ import { format, formatDistanceToNow } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { Clock, MapPin, ChevronDown, ChevronUp, Globe } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { safeLocalStorageGet, safeLocalStorageSet } from '../lib/utils';
 
 const PRAYER_NAMES_AR: Record<string, string> = {
   fajr: 'الفجر',
@@ -36,40 +37,55 @@ const MAJOR_CITIES = [
   { name: 'القدس', country: 'فلسطين', lat: 31.7683, lng: 35.2137 },
 ];
 
-export const PrayerTimesCard = () => {
-  const [coords, setCoords] = useState<{ lat: number; lng: number; name?: string } | null>({ lat: 33.5731, lng: -7.5898, name: 'الدار البيضاء' });
+export const PrayerTimesCard = ({ defaultExpanded = false }: { defaultExpanded?: boolean }) => {
+  const [coords, setCoords] = useState<{ lat: number; lng: number; name?: string }>(() => {
+    try {
+      const saved = safeLocalStorageGet('prayer_city_coords');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return { lat: 33.5731, lng: -7.5898, name: 'الدار البيضاء' };
+  });
   const [prayerTimes, setPrayerTimes] = useState<PrayerTimes | null>(null);
   const [sunnahTimes, setSunnahTimes] = useState<SunnahTimes | null>(null);
   const [nextPrayer, setNextPrayer] = useState<{ name: string; time: Date } | null>(null);
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const [showCityMenu, setShowCityMenu] = useState(false);
   const [locationFallback, setLocationFallback] = useState(false);
 
-  const detectLocation = () => {
+  const detectLocation = (force = false) => {
     setLocationFallback(false);
+    if (!force && safeLocalStorageGet('prayer_city_manual') === 'true') {
+      return;
+    }
     if (typeof navigator !== 'undefined' && navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (position) => {
-          setCoords({
+          const next = {
             lat: position.coords.latitude,
             lng: position.coords.longitude,
             name: 'موقعي الحالي'
-          });
+          };
+          setCoords(next);
+          safeLocalStorageSet('prayer_city_coords', JSON.stringify(next));
+          safeLocalStorageSet('prayer_city_manual', 'false');
           setShowCityMenu(false);
         },
         () => {
           setLocationFallback(true);
-          setCoords({ lat: 33.5731, lng: -7.5898, name: 'الدار البيضاء' });
-        }
+        },
+        { timeout: 6000 }
       );
     } else {
       setLocationFallback(true);
-      setCoords({ lat: 33.5731, lng: -7.5898, name: 'الدار البيضاء' });
     }
   };
 
   useEffect(() => {
-    detectLocation();
+    setIsExpanded(defaultExpanded);
+  }, [defaultExpanded]);
+
+  useEffect(() => {
+    detectLocation(false);
   }, []);
 
   useEffect(() => {
@@ -128,8 +144,6 @@ export const PrayerTimesCard = () => {
     { id: 'maghrib', time: prayerTimes.maghrib },
     { id: 'isha', time: prayerTimes.isha },
   ];
-
-  const shareSummary = `الصلاة القادمة هي صلاة ${PRAYER_NAMES_AR[nextPrayer.name]} في تمام الساعة ${format(nextPrayer.time, 'hh:mm a')} بتوقيت ${coords?.name || 'موقعي الحالي'}`;
 
   return (
     <div className="w-full h-full relative">
@@ -213,7 +227,7 @@ export const PrayerTimesCard = () => {
             >
               <div className="p-3.5 max-h-56 overflow-y-auto grid grid-cols-2 gap-1.5 custom-scrollbar">
                 <button
-                  onClick={detectLocation}
+                  onClick={() => detectLocation(true)}
                   className="col-span-2 py-2 px-3 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 mb-1 transition-colors"
                 >
                   <MapPin size={14} /> تحديد تلقائي للموقع
@@ -222,7 +236,10 @@ export const PrayerTimesCard = () => {
                   <button
                     key={city.name}
                     onClick={() => {
-                      setCoords({ lat: city.lat, lng: city.lng, name: city.name });
+                      const next = { lat: city.lat, lng: city.lng, name: city.name };
+                      setCoords(next);
+                      safeLocalStorageSet('prayer_city_coords', JSON.stringify(next));
+                      safeLocalStorageSet('prayer_city_manual', 'true');
                       setShowCityMenu(false);
                     }}
                     className={`p-2 rounded-xl text-xs text-right border transition-colors ${coords?.name === city.name ? 'border-amber-600 bg-amber-100 dark:bg-amber-900/40 font-bold text-amber-950 dark:text-amber-50' : 'border-amber-200/60 dark:border-amber-800/40 hover:bg-amber-100/70 dark:hover:bg-amber-900/20 text-amber-900 dark:text-amber-100'}`}

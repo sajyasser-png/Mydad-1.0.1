@@ -528,8 +528,7 @@ export const AIHub: React.FC<AIHubProps> = ({
   const [audioUrls, setAudioUrls] = useState<Record<string, string>>(globalAudioUrls);
   const [isGeneratingAudio, setIsGeneratingAudio] = useState<string | null>(null);
   const [useAIRecitation, setUseAIRecitation] = useState<boolean>(() => {
-    const saved = localStorage.getItem('use_ai_recitation');
-    return saved !== null ? JSON.parse(saved) : true;
+    return localStorage.getItem('use_ai_recitation') === 'true';
   });
   const [quotaError, setQuotaError] = useState<string | null>(null);
   const [showScrollButton, setShowScrollButton] = useState(false);
@@ -538,8 +537,7 @@ export const AIHub: React.FC<AIHubProps> = ({
   const [, setModelsRefreshCounter] = useState(0);
 
   const [enableWebSearch, setEnableWebSearch] = useState<boolean>(() => {
-    const saved = localStorage.getItem('aihub_web_search');
-    return saved !== null ? saved === 'true' : true;
+    return localStorage.getItem('aihub_web_search') === 'true';
   });
 
   const [enableDeepResearch, setEnableDeepResearch] = useState<boolean>(() => {
@@ -549,6 +547,14 @@ export const AIHub: React.FC<AIHubProps> = ({
   const [enableGroundedResearch, setEnableGroundedResearch] = useState<boolean>(() => {
     return localStorage.getItem('aihub_grounded_research') === 'true';
   });
+
+  const [enableSpiritualImage, setEnableSpiritualImage] = useState<boolean>(() => {
+    return localStorage.getItem('aihub_spiritual_image') === 'true';
+  });
+
+  useEffect(() => {
+    safeLocalStorageSet('use_ai_recitation', useAIRecitation ? 'true' : 'false');
+  }, [useAIRecitation]);
 
   useEffect(() => {
     safeLocalStorageSet('aihub_web_search', enableWebSearch ? 'true' : 'false');
@@ -563,11 +569,37 @@ export const AIHub: React.FC<AIHubProps> = ({
   }, [enableGroundedResearch]);
 
   useEffect(() => {
+    safeLocalStorageSet('aihub_spiritual_image', enableSpiritualImage ? 'true' : 'false');
+  }, [enableSpiritualImage]);
+
+  useEffect(() => {
     fetchAllProvidersModels().catch(console.error);
     const handleModelsUpdated = () => setModelsRefreshCounter(c => c + 1);
     window.addEventListener('models_updated', handleModelsUpdated);
     return () => window.removeEventListener('models_updated', handleModelsUpdated);
   }, []);
+
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
+  const lastHandledTafsirTimestampRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (!showMoreMenu) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setShowMoreMenu(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowMoreMenu(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [showMoreMenu]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [scrollProgress, setScrollProgress] = useState(0);
@@ -667,10 +699,15 @@ export const AIHub: React.FC<AIHubProps> = ({
   }, [messages, isLoading]);
 
   useEffect(() => {
-    if (currentContext?.tafsirRequest && currentContext.timestamp) {
+    if (
+      currentContext?.tafsirRequest &&
+      currentContext.timestamp &&
+      currentContext.timestamp !== lastHandledTafsirTimestampRef.current
+    ) {
       // Check if this is a new request (within last 2 seconds)
       const now = Date.now();
       if (now - currentContext.timestamp < 2000) {
+        lastHandledTafsirTimestampRef.current = currentContext.timestamp;
         if (currentContext.tafsirRequest === 'ai.explanation') {
           // Trigger AI explanation
           const prompt = `اشرح لي الآية رقم ${currentContext.ayah} من ${getSurahDisplayName(currentContext.surah || "")} شرحاً ميسراً ومختصراً. الآية هي: ${currentContext.text}`;
@@ -1017,10 +1054,10 @@ Smart Actions (Chat-to-Action) - يجب أن تكون دقيقاً جداً في
 - لتغيير الرواية: [ACTION:SET_QIRAAT:hafs|warsh|qulun]
 - لتبديل التجويد الملون: [ACTION:TOGGLE_TAJWEED:toggle]
 - لتغيير حجم الخط: [ACTION:SET_FONT_SIZE:number]
-- لتوليد صورة مباشرة: [ACTION:GENERATE_IMAGE:english_prompt]
+${enableSpiritualImage ? '- لتوليد صورة مباشرة: [ACTION:GENERATE_IMAGE:english_prompt]' : ''}
 
 إذا طلب المستخدم "مداد الرحمن" أو "المصحف" أو "الكتابة"، استخدم [ACTION:VIEW:midad].
-إذا طلب المستخدم توليد أو إنشاء صورة (مثل: "صمم صورة" أو "أنشئ صورة لبعوضة فما فوقها")، فقم باستنباط وصف إنجليزي دقيق وتفصيلي جداً للصورة المطلوبة ثم أضف الوسم [ACTION:GENERATE_IMAGE:english_prompt] في نهاية ردك لتوليدها فوراً في المولد الذكي.
+${enableSpiritualImage ? 'إذا طلب المستخدم توليد أو إنشاء صورة (مثل: "صمم صورة" أو "أنشئ صورة لبعوضة فما فوقها")، فقم باستنباط وصف إنجليزي دقيق وتفصيلي جداً للصورة المطلوبة ثم أضف الوسم [ACTION:GENERATE_IMAGE:english_prompt] في نهاية ردك لتوليدها فوراً في المولد الذكي.' : ''}
 إذا طلب المستخدم أمراً واضحاً (مثل: "افتح سورة البقرة" أو "شغل المنشاوي")، قم بتنفيذ الأمر فوراً بإضافة الوسم المناسب وأخبر المستخدم أنك قمت بذلك.` : `
 مهم جداً: لا تقم أبداً بالتحكم في التطبيق أو إضافة أي وسوم مثل [ACTION:...] لأن المستخدم لم يقم بتفعيل وضع الأوامر. فقط أجب نصياً ولا تقترح القيام بأي أفعال في التطبيق.`;
 
@@ -1037,7 +1074,9 @@ ${enableGroundedResearch ? 'تنبيه: خاصية البحث الموثق في 
 
 تنسيق البطاقات والتجويد الملون: حرية كاملة وبدون أي قيود! يُشجع ويرحّب بعرض الآيات والنصوص القرآنية داخل بطاقات HTML أنيقة ومزخرفة مع تلوين كامل لأحكام التجويد (الأحمر للمدود، الأخضر للغنة والإخفاء، الأزرق للقلقلة، الذهبي ورؤوس الآيات بالأصفر/البرتقالي). أبدع في تصميم البطاقات بظلال وإطارات وألوان راقية وجذابة. 
 
-توليد الصور والفن الرقمي عبر Pollinations AI: يمين مداد مجهز بقدرة كاملة على توليد لوحات بصريّة رقمية إلهامية تعكس المعاني الكونية والتاريخية والروحانية للآيات عند طلب المستخدم أو عند الرغبة في تعزيز البصيرة. يمكنك تضمين صور Pollinations مباشرة بتنسيق Markdown مثل ![وصف اللوحة](https://image.pollinations.ai/p/English_Prompt_Description?width=800&height=800&nologo=true&seed=12345&enhance=true)!
+${enableSpiritualImage
+  ? 'توليد الصور والفن الرقمي عبر Pollinations AI (مفعل من المستخدم): يمكنك تضمين صور ولوحات بصرية إلهامية عبر Markdown مثل ![وصف اللوحة](https://image.pollinations.ai/p/English_Prompt_Description?width=800&height=800&nologo=true&seed=12345&enhance=true) عند الحاجة.'
+  : 'تنبيه هام حول الصور: ميزة توليد الصور التلقائية ضمن الرسائل معطلة حالياً من المستخدم. يُمنع منعاً باتاً تضمين أو توليد أي صور أو روابط صور Markdown (مثل ![...](...)) أو روابط pollinations داخل ردودك.'}
 
 الاستشهاد: القرآن فيه آلاف الآيات والسنة فيها مئات الآلاف من الأحاديث، لذا استكشف سوراً ومواضيع بعيدة، ولا تحصر نفسك في نفس الآيات المشهورة أو آيات السكينة والحرز في كل رسالة وإلا ستصبح مملاً!
 
@@ -1400,6 +1439,9 @@ ${commandText}`;
         let hasAction = false;
         while ((match = actionRegex.exec(fullContent)) !== null) {
           hasAction = true;
+          if (match[1] === 'GENERATE_IMAGE' && !enableSpiritualImage) {
+            continue;
+          }
           if (onAction) {
             onAction(match[1], match[2]);
           }
@@ -1425,6 +1467,9 @@ ${commandText}`;
         let hasAction = false;
         while ((match = actionRegex.exec(aiText)) !== null) {
           hasAction = true;
+          if (match[1] === 'GENERATE_IMAGE' && !enableSpiritualImage) {
+            continue;
+          }
           if (onAction) {
             onAction(match[1], match[2]);
           }
@@ -1574,8 +1619,8 @@ ${commandText}`;
           exit={{ x: '100%' }}
           transition={{ type: 'spring', damping: 25, stiffness: 200 }}
           className={isFullScreen 
-            ? "fixed inset-0 z-[85] w-full h-[100dvh] bg-[#fcfaf7] dark:bg-[#0c0a09] flex flex-col overflow-hidden"
-            : "fixed inset-y-0 right-0 w-full md:w-[460px] bg-white/95 dark:bg-[#0c0a09]/95 backdrop-blur-3xl shadow-2xl z-[60] flex flex-col border-l border-amber-200/20"
+            ? "fixed inset-0 z-[95] w-full h-[100dvh] bg-[#fcfaf7] dark:bg-[#0c0a09] flex flex-col overflow-hidden"
+            : "fixed inset-y-0 right-0 w-full md:w-[460px] bg-white/95 dark:bg-[#0c0a09]/95 backdrop-blur-3xl shadow-2xl z-[95] flex flex-col border-l border-amber-200/20"
           }
         >
           {/* Neural Network Background Effect */}
@@ -1656,7 +1701,7 @@ ${commandText}`;
                       </div>
                     </label>
 
-                    <label className="flex items-center justify-between cursor-pointer group p-2.5 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/50 dark:border-indigo-800/50 transition-all">
+                    <label className="flex items-center justify-between cursor-pointer group p-2.5 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/50 dark:border-indigo-800/50 transition-all mb-2">
                       <div>
                         <span className="text-sm font-bold text-indigo-800 dark:text-indigo-200 flex items-center gap-2">
                           <Brain size={16} className="text-indigo-600 dark:text-indigo-400" />
@@ -1669,6 +1714,21 @@ ${commandText}`;
                         <input type="checkbox" className="sr-only" checked={enableDeepResearch} onChange={(e) => setEnableDeepResearch(e.target.checked)} />
                         <div className={`block w-10 h-6 rounded-full transition-colors ${enableDeepResearch ? 'bg-indigo-600' : 'bg-amber-200 dark:bg-zinc-700'}`}></div>
                         <div className={`dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${enableDeepResearch ? 'translate-x-4' : 'translate-x-0'}`}></div>
+                      </div>
+                    </label>
+
+                    <label className="flex items-center justify-between cursor-pointer group p-2.5 rounded-xl bg-purple-50/60 dark:bg-purple-950/30 border border-purple-200/50 dark:border-purple-800/50 transition-all">
+                      <div>
+                        <span className="text-sm font-bold text-purple-800 dark:text-purple-200 flex items-center gap-2">
+                          <ImageIcon size={16} className="text-purple-600 dark:text-purple-400" />
+                          توليد الصور ضمن الرسائل (Pollinations)
+                        </span>
+                        <p className="text-[11px] text-purple-700/80 dark:text-purple-300/80 mt-1 leading-snug">معطل افتراضياً؛ فعّله فقط إذا أردت تضمين لوحات بصرية تلقائية مع الردود</p>
+                      </div>
+                      <div className="relative ml-2">
+                        <input type="checkbox" className="sr-only" checked={enableSpiritualImage} onChange={(e) => setEnableSpiritualImage(e.target.checked)} />
+                        <div className={`block w-10 h-6 rounded-full transition-colors ${enableSpiritualImage ? 'bg-purple-600' : 'bg-amber-200 dark:bg-zinc-700'}`}></div>
+                        <div className={`dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${enableSpiritualImage ? 'translate-x-4' : 'translate-x-0'}`}></div>
                       </div>
                     </label>
                   </div>
@@ -1923,6 +1983,15 @@ ${commandText}`;
               </button>
 
               <button 
+                onClick={() => setEnableSpiritualImage(!enableSpiritualImage)}
+                className={`h-7 px-2 rounded-lg transition-colors flex items-center gap-1 text-[11px] font-medium whitespace-nowrap ${enableSpiritualImage ? 'bg-purple-600 text-white' : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70'}`}
+                title={enableSpiritualImage ? "إيقاف توليد الصور في الرسائل" : "تفعيل توليد الصور في الرسائل"}
+              >
+                <ImageIcon size={13} />
+                <span className="hidden md:inline">صور</span>
+              </button>
+
+              <button 
                 onClick={() => setShowHistory(!showHistory)}
                 className={`w-8 h-8 flex items-center justify-center rounded-lg transition-colors ${showHistory ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-100' : 'hover:bg-amber-50 dark:hover:bg-amber-900/30 text-amber-700 dark:text-amber-400'}`}
                 title="السجل والإعدادات"
@@ -1930,51 +1999,55 @@ ${commandText}`;
                 <Settings2 size={15} />
               </button>
 
-              <div className="relative">
+              <div className="relative" ref={moreMenuRef}>
                 <button
-                  onClick={() => {
-                     const menu = document.getElementById('aihub-menu');
-                     if (menu) menu.classList.toggle('hidden');
-                  }}
-                  className="w-8 h-8 flex items-center justify-center hover:bg-amber-50 dark:hover:bg-amber-900/30 rounded-lg transition-colors text-amber-700 dark:text-amber-400"
+                  onClick={() => setShowMoreMenu(prev => !prev)}
+                  className={`w-8 h-8 flex items-center justify-center rounded-lg transition-colors ${showMoreMenu ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-100' : 'hover:bg-amber-50 dark:hover:bg-amber-900/30 text-amber-700 dark:text-amber-400'}`}
                   title="خيارات"
+                  aria-expanded={showMoreMenu}
+                  aria-haspopup="menu"
                 >
                   <MoreVertical size={15} />
                 </button>
-                <div id="aihub-menu" className="hidden absolute top-full left-0 mt-1.5 w-44 bg-white dark:bg-[#1f1c19] border border-amber-200/60 dark:border-amber-800/50 shadow-xl rounded-xl overflow-hidden py-1 z-50">
-                  <button 
-                    onClick={() => { 
-                      setMessages([]); 
-                      localStorage.removeItem('ai_chat_history'); 
-                      document.getElementById('aihub-menu')?.classList.add('hidden');
-                    }}
-                    className="w-full text-right px-3 py-2 text-xs hover:bg-amber-50 dark:hover:bg-amber-900/20 text-emerald-600 flex items-center gap-2 font-medium"
+                {showMoreMenu && (
+                  <div
+                    role="menu"
+                    className="absolute top-full left-0 mt-1.5 w-44 bg-white dark:bg-[#1f1c19] border border-amber-200/60 dark:border-amber-800/50 shadow-xl rounded-xl overflow-hidden py-1 z-50"
                   >
-                    <MessageSquare size={14} /> محادثة جديدة
-                  </button>
-                  {!isFullScreen && (
-                    <button 
-                      onClick={() => { 
-                        setMessages([]); 
-                        document.getElementById('aihub-menu')?.classList.add('hidden');
+                    <button
+                      onClick={() => {
+                        setMessages([]);
+                        localStorage.removeItem('ai_chat_history');
+                        setShowMoreMenu(false);
                       }}
-                      className="w-full text-right px-3 py-2 text-xs hover:bg-amber-50 dark:hover:bg-amber-900/20 text-rose-600 flex items-center gap-2 font-medium"
+                      className="w-full text-right px-3 py-2 text-xs hover:bg-amber-50 dark:hover:bg-amber-900/20 text-emerald-600 dark:text-emerald-400 flex items-center gap-2 font-medium"
                     >
-                      <RotateCcw size={14} /> تفريغ المحادثة
+                      <MessageSquare size={14} /> محادثة جديدة
                     </button>
-                  )}
-                  {isFullScreen && (
-                    <button 
-                      onClick={() => { 
-                        setIsZenMode(!isZenMode);
-                        document.getElementById('aihub-menu')?.classList.add('hidden');
-                      }}
-                      className="w-full text-right px-3 py-2 text-xs hover:bg-amber-50 dark:hover:bg-amber-900/20 text-amber-700 dark:text-amber-300 flex items-center gap-2 font-medium"
-                    >
-                      <MonitorPlay size={14} /> {isZenMode ? "إظهار الأدوات" : "وضع التركيز"}
-                    </button>
-                  )}
-                </div>
+                    {!isFullScreen && (
+                      <button
+                        onClick={() => {
+                          setMessages([]);
+                          setShowMoreMenu(false);
+                        }}
+                        className="w-full text-right px-3 py-2 text-xs hover:bg-amber-50 dark:hover:bg-amber-900/20 text-rose-600 dark:text-rose-400 flex items-center gap-2 font-medium"
+                      >
+                        <RotateCcw size={14} /> تفريغ المحادثة
+                      </button>
+                    )}
+                    {isFullScreen && (
+                      <button
+                        onClick={() => {
+                          setIsZenMode(!isZenMode);
+                          setShowMoreMenu(false);
+                        }}
+                        className="w-full text-right px-3 py-2 text-xs hover:bg-amber-50 dark:hover:bg-amber-900/20 text-amber-700 dark:text-amber-300 flex items-center gap-2 font-medium"
+                      >
+                        <MonitorPlay size={14} /> {isZenMode ? "إظهار الأدوات" : "وضع التركيز"}
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
 
               <button 

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback, ChangeEvent, lazy, Suspense } from 'react';
 import { Virtuoso } from 'react-virtuoso';
-import { Mic, Square, Play, Moon, Sun, Volume2, BookOpen, Search, ChevronRight, ChevronLeft, Info, X, Settings2, Sparkles, Monitor, Copy, Share2, Navigation, Star, Image as ImageIcon, Loader2, Layout, Hash, Type, Maximize, Minimize, Terminal, PenTool, Heart, Compass, Bookmark, Calendar } from 'lucide-react';
+import { Mic, Square, Play, Moon, Sun, Volume2, BookOpen, Search, ChevronRight, ChevronLeft, Info, X, Settings2, Sparkles, Monitor, Copy, Share2, Navigation, Star, Image as ImageIcon, Loader2, Layout, Hash, Type, Maximize, Minimize, Terminal, PenTool, Heart, Compass, Bookmark, Calendar, Clock, Menu } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { RECITERS, TAFASIR, TRANSLATIONS, SURAH_AYAH_COUNTS, QIRAAT, QURAN_TEXT_URLS } from './constants';
 import { ViewMode, Surah, Verse, RecitationSettings } from './types';
@@ -31,6 +31,7 @@ const MidadAlRahman = lazy(() => import('./components/MidadAlRahman').then(modul
 const IslamicCalendar = lazy(() => import('./components/IslamicCalendar').then(module => ({ default: module.IslamicCalendar })));
 const TypecastModal = lazy(() => import('./components/TypecastModal').then(module => ({ default: module.TypecastModal })));
 const SpiritualVision = lazy(() => import('./components/SpiritualVision').then(module => ({ default: module.SpiritualVision })));
+const ImageGenerator = lazy(() => import('./components/ImageGenerator').then(module => ({ default: module.ImageGenerator })));
 
 // --- Utility Functions ---
 
@@ -248,6 +249,27 @@ function App() {
         }
         window.location.reload();
       }
+      if (localStorage.getItem('midad_features_default_off_v1') !== 'true') {
+        const featureKeys = [
+          'midad_web_search',
+          'midad_deep_thinking',
+          'midad_deep_research',
+          'midad_grounded_research',
+          'midad_spiritual_image',
+          'midad_ear_enabled',
+          'midad_network_enabled',
+          'midad_sandbox_enabled',
+          'midad_zen_mode',
+          'aihub_web_search',
+          'aihub_deep_research',
+          'aihub_grounded_research',
+          'aihub_spiritual_image',
+          'use_ai_recitation',
+          'quran_isTajweed'
+        ];
+        featureKeys.forEach((k) => localStorage.setItem(k, 'false'));
+        localStorage.setItem('midad_features_default_off_v1', 'true');
+      }
     } catch (e) {
       console.error("Factory reset failed or storage is blocked:", e);
     }
@@ -260,7 +282,8 @@ function App() {
   const [isUnlocked, setIsUnlocked] = useState(() => {
     return safeLocalStorageGet('quran_app_unlocked_v2') === 'true';
   });
-  const { themeMode, toggleTheme } = useTheme();
+  const { themeMode, toggleTheme, isDarkMode } = useTheme();
+  const [showMobileNav, setShowMobileNav] = useState(false);
   const [recentSurahs, setRecentSurahs] = useState<number[]>(() => {
     try {
       const saved = safeLocalStorageGet('recentSurahs');
@@ -304,7 +327,22 @@ function App() {
   useEffect(() => {
     safeLocalStorageSet('quran_viewMode', viewMode);
     setIsExpanded(false); // Reset expansion when changing views
+    setShowMobileNav(false);
   }, [viewMode]);
+
+  useEffect(() => {
+    const handleGlobalKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowMidadAlRahman(false);
+        setShowAIHub(false);
+        setViewMode('search');
+        setTimeout(() => searchInputRef.current?.focus(), 60);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKey);
+    return () => window.removeEventListener('keydown', handleGlobalKey);
+  }, []);
 
   useEffect(() => {
     safeLocalStorageSet('quran_fontSize', fontSize.toString());
@@ -460,7 +498,7 @@ function App() {
   const [isTypecastOpen, setIsTypecastOpen] = useState(false);
   const [typecastText, setTypecastText] = useState(() => safeLocalStorageGet('quran_typecastDraft') || '');
   const [visionText, setVisionText] = useState<string | null>(null);
-  const [lastSearchedText, setLastSearchedText] = useState('');
+  const [lastSearchedText, setLastSearchedText] = useState(() => safeLocalStorageGet('quran_searchTextDraft')?.trim() || '');
   const [isListening, setIsListening] = useState(false);
   const [isProcessingAudio, setIsProcessingAudio] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -481,7 +519,7 @@ function App() {
   const VERSES_PER_PAGE = 20;
   const [surahSearch, setSurahSearch] = useState(() => safeLocalStorageGet('quran_surahSearchDraft') || '');
   const [isTajweed, setIsTajweed] = useState(() => {
-    return safeLocalStorageGet('quran_isTajweed') !== 'false';
+    return safeLocalStorageGet('quran_isTajweed') === 'true';
   });
 
   useEffect(() => {
@@ -899,16 +937,6 @@ function App() {
   }, [selectedSurah, activeAyah, viewMode, selectedReciter, selectedTafsir, searchResult]);
 
   useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
-    }
-    setIsPlaying(false);
-    setActiveAyah(null);
-    setAudioProgress(0);
-  }, [viewMode]);
-
-  useEffect(() => {
     if (activeAyah && activeAyah.ayah > 0) {
       fetchTafsir(activeAyah.surah, activeAyah.ayah);
     }
@@ -984,8 +1012,7 @@ function App() {
           surah: surahName.toString(), 
           ayah: ayahNum, 
           text: ayahObj?.text, 
-          tafsir: aiTafsir.content,
-          timestamp: Date.now() 
+          tafsir: aiTafsir.content
         });
         logAIEvent(`توليد تفسير ذكي للآية ${ayahNum} من ${getSurahDisplayName(surahName.toString())}`, '🤖', 'tafsir');
         return;
@@ -997,8 +1024,7 @@ function App() {
           surah: surahName.toString(), 
           ayah: ayahNum, 
           text: ayahObj?.text, 
-          tafsir: data.data.text,
-          timestamp: Date.now() 
+          tafsir: data.data.text
         });
         logAIEvent(`قراءة تفسير الآية ${ayahNum} من ${getSurahDisplayName(surahName.toString())}`, '📝');
       }
@@ -1820,12 +1846,13 @@ function App() {
           setShowMidadAlRahman(false);
           switch (params.feature) {
             case 'qibla': setViewMode('qibla'); break;
-            case 'prayer_times': setViewMode('prayer_times' as any); break;
+            case 'prayer_times': setViewMode('prayer_times'); break;
             case 'tasbih': setViewMode('tasbih'); break;
             case 'calendar': setViewMode('calendar'); break;
             case 'settings': setShowSettings(true); break;
             case 'dua': setViewMode('duas'); break;
-            case 'history': setViewMode('history' as any); break;
+            case 'history': setViewMode('bookmarks'); break;
+            case 'image_generator': setViewMode('image_generator'); break;
           }
         }
         break;
@@ -1904,15 +1931,16 @@ function App() {
       try {
         if (!recognitionRef.current) {
           recognitionRef.current = new SpeechRecognition();
-          recognitionRef.current.lang = 'ar-SA';
-          recognitionRef.current.continuous = true;
+          recognitionRef.current.lang = 'ar';
+          recognitionRef.current.continuous = false;
           recognitionRef.current.interimResults = true;
           
-          let currentFinalTranscript = searchText;
+          let currentFinalTranscript = '';
           
           recognitionRef.current.onstart = () => {
             setIsListening(true);
             setError('');
+            currentFinalTranscript = '';
           };
           
           recognitionRef.current.onend = () => {
@@ -2155,35 +2183,39 @@ function App() {
     const ayahText = ayah?.text || '';
 
     setSelectedTafsir(tafsirId);
-    
-    // Set context for AI Hub
+    setShowAIHub(true);
+    setAyahContextMenu(null);
+
+    if (tafsirId === 'ai.explanation') {
+      setAIContext({
+        surah: surahName.toString(),
+        ayah: ayahId,
+        text: ayahText,
+        tafsirRequest: tafsirId,
+        timestamp: Date.now()
+      });
+      return;
+    }
+
     setAIContext({
       surah: surahName.toString(),
       ayah: ayahId,
       text: ayahText,
-      tafsirRequest: tafsirId, // New field to trigger AI Hub
-      timestamp: Date.now()
+      tafsirRequest: tafsirId
     });
 
-    setShowAIHub(true);
-    setAyahContextMenu(null);
-    
-    // We still fetch it if it's not AI, but we'll let AI Hub handle the display
-    if (tafsirId !== 'ai.explanation') {
-      try {
-        const res = await fetch(`https://api.alquran.cloud/v1/ayah/${surahId}:${ayahId}/${tafsirId}`);
-        const data = await res.json();
-        if (data.code === 200) {
-          // Update context with the actual content
-          setAIContext(prev => ({
-            ...prev!,
-            tafsir: data.data.text,
-            timestamp: Date.now()
-          }));
-        }
-      } catch (e) {
-        console.error("Error fetching tafsir:", e);
+    try {
+      const res = await fetch(`https://api.alquran.cloud/v1/ayah/${surahId}:${ayahId}/${tafsirId}`);
+      const data = await res.json();
+      if (data.code === 200) {
+        setAIContext(prev => ({
+          ...prev!,
+          tafsir: data.data.text,
+          timestamp: Date.now()
+        }));
       }
+    } catch (e) {
+      console.error("Error fetching tafsir:", e);
     }
   };
 
@@ -2243,7 +2275,7 @@ function App() {
         setShowAIHub(false);
         break;
       case 'VIEW':
-        if (data && typeof data === 'string' && ['bookmarks', 'qibla', 'tasbih', 'calendar', 'duas', 'image_generator', 'midad'].includes(data)) {
+        if (data && typeof data === 'string' && ['bookmarks', 'qibla', 'tasbih', 'calendar', 'duas', 'prayer_times', 'image_generator', 'midad'].includes(data)) {
           if (data === 'midad') {
             setShowMidadAlRahman(true);
             setShowAIHub(false);
@@ -2330,212 +2362,382 @@ function App() {
           <p className="text-amber-900 dark:text-amber-100 font-bold text-lg">جاري تحميل المصحف الشريف...</p>
         </div>
       ) : (
-      <div className={`min-h-screen-dynamic transition-colors duration-300 font-vazir relative overflow-x-hidden islamic-pattern ${themeMode === 'dark' ? 'dark bg-[#0c0a09]' : 'bg-[#fdf8ee] noor-mode'}`} style={{ fontSize: `${fontSize}px` }} dir="rtl">
+      <div className={`min-h-screen-dynamic transition-colors duration-300 font-vazir relative overflow-x-hidden islamic-pattern ${isDarkMode ? 'dark bg-[#0c0a09]' : 'bg-[#fdf8ee] noor-mode'}`} style={{ fontSize: `${fontSize}px` }} dir="rtl">
         {/* Top App Bar */}
         {viewMode !== 'ai-chat' && (
-          <header className="sticky top-0 z-50 h-12 bg-white/95 dark:bg-[#141210]/95 backdrop-blur-md border-b border-amber-200/50 dark:border-amber-900/40">
-            <div className="max-w-6xl mx-auto h-full px-3 sm:px-6 flex items-center justify-between gap-2">
-              <button
-                onClick={() => { setViewMode('search'); setShowMidadAlRahman(false); setSelectedSurah(null); }}
-                className="flex items-center gap-2 text-amber-950 dark:text-amber-50 hover:opacity-85 transition-opacity shrink-0"
-              >
-                <span className="w-7 h-7 rounded-lg bg-amber-600 text-white flex items-center justify-center shadow-sm">
-                  <BookOpen size={15} />
+          <header className="sticky top-0 z-50 h-14 bg-white/95 dark:bg-[#141210]/95 backdrop-blur-md border-b border-amber-200/50 dark:border-amber-900/40">
+            <div className="max-w-[1440px] mx-auto h-full px-3 sm:px-6 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <button
+                  onClick={() => setShowMobileNav(!showMobileNav)}
+                  className="lg:hidden w-8 h-8 rounded-lg bg-amber-50/80 dark:bg-amber-900/25 text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-800/40 border border-amber-200/50 dark:border-amber-800/40 flex items-center justify-center transition-colors shrink-0"
+                  aria-label="القائمة الرئيسية"
+                  title="القائمة الرئيسية"
+                >
+                  {showMobileNav ? <X size={16} /> : <Menu size={16} />}
+                </button>
+                <button
+                  onClick={() => { setViewMode('search'); setShowMidadAlRahman(false); setSelectedSurah(null); }}
+                  className="flex items-center gap-2 text-amber-950 dark:text-amber-50 hover:opacity-85 transition-opacity shrink-0"
+                >
+                  <span className="w-8 h-8 rounded-xl bg-amber-600 text-white flex items-center justify-center shadow-sm">
+                    <BookOpen size={16} />
+                  </span>
+                  <span className="font-kufi font-bold text-sm sm:text-base whitespace-nowrap">مداد الرحمن</span>
+                </button>
+                <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-amber-100/70 dark:bg-amber-900/30 text-amber-800 dark:text-amber-200 border border-amber-200/50 dark:border-amber-800/40 truncate">
+                  {viewMode === 'search' ? 'الرئيسية والبحث' :
+                   viewMode === 'browse' ? (selectedSurah ? getSurahDisplayName(selectedSurah.name) : 'المصحف الشريف') :
+                   viewMode === 'bookmarks' ? 'المحفوظات' :
+                   viewMode === 'prayer_times' ? 'مواقيت الصلاة' :
+                   viewMode === 'duas' ? 'الأدعية والأذكار' :
+                   viewMode === 'qibla' ? 'اتجاه القبلة' :
+                   viewMode === 'tasbih' ? 'السبحة الإلكترونية' :
+                   viewMode === 'calendar' ? 'اليومية الإسلامية' :
+                   viewMode === 'image_generator' ? 'المولد الفني' : 'المنصة'}
                 </span>
-                <span className="font-kufi font-bold text-sm sm:text-base whitespace-nowrap">مداد الرحمن</span>
-              </button>
+              </div>
 
-              <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto hide-scrollbar">
+              <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar shrink-0">
+                {viewMode !== 'search' && (
+                  <button
+                    onClick={() => {
+                      setShowMidadAlRahman(false);
+                      setViewMode('search');
+                      setTimeout(() => searchInputRef.current?.focus(), 60);
+                    }}
+                    className="h-8 px-2.5 rounded-lg bg-amber-50/90 dark:bg-amber-900/25 text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-800/40 border border-amber-200/50 dark:border-amber-800/40 flex items-center gap-1.5 text-xs font-bold transition-colors shrink-0"
+                    title="بحث سريع (Ctrl+K)"
+                  >
+                    <Search size={14} />
+                    <span className="hidden md:inline">بحث سريع</span>
+                  </button>
+                )}
                 <PWAInstallButton />
                 <button 
                   onClick={() => setShowUserGuide(true)} 
-                  className="w-7 h-7 rounded-lg bg-amber-50/80 dark:bg-amber-900/25 text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-800/40 border border-amber-200/50 dark:border-amber-800/40 flex items-center justify-center transition-colors shrink-0"
+                  className="w-8 h-8 rounded-lg bg-amber-50/80 dark:bg-amber-900/25 text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-800/40 border border-amber-200/50 dark:border-amber-800/40 flex items-center justify-center transition-colors shrink-0"
                   title="دليل المستخدم"
                   aria-label="دليل المستخدم"
                 >
-                  <Info size={14} />
+                  <Info size={15} />
                 </button>
                 <button 
                   onClick={() => setShowSettings(!showSettings)} 
-                  className={`w-7 h-7 rounded-lg border flex items-center justify-center transition-colors shrink-0 ${showSettings ? 'bg-amber-700 text-white border-amber-700' : 'bg-amber-50/80 dark:bg-amber-900/25 text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-800/40 border-amber-200/50 dark:border-amber-800/40'}`}
+                  className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors shrink-0 ${showSettings ? 'bg-amber-700 text-white border-amber-700' : 'bg-amber-50/80 dark:bg-amber-900/25 text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-800/40 border-amber-200/50 dark:border-amber-800/40'}`}
                   title="الإعدادات"
                   aria-label="الإعدادات"
                 >
-                  <Settings2 size={14} />
+                  <Settings2 size={15} />
                 </button>
                 <button 
                   onClick={toggleThemeMode} 
-                  className="w-7 h-7 rounded-lg bg-amber-50/80 dark:bg-amber-900/25 text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-800/40 border border-amber-200/50 dark:border-amber-800/40 flex items-center justify-center transition-colors shrink-0"
+                  className="w-8 h-8 rounded-lg bg-amber-50/80 dark:bg-amber-900/25 text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-800/40 border border-amber-200/50 dark:border-amber-800/40 flex items-center justify-center transition-colors shrink-0"
                   title={
                     themeMode === 'dark' ? "الوضع الليلي" : 
                     themeMode === 'light' ? "الوضع النهاري" : 
-                    "تلقائي (حسب النظام)"
+                    `تلقائي (${isDarkMode ? 'ليلي' : 'نهاري'})`
                   }
                   aria-label="تغيير المظهر"
                 >
-                  {themeMode === 'dark' ? <Moon size={14} /> : 
-                   themeMode === 'light' ? <Sun size={14} /> : 
-                   <Monitor size={14} />}
+                  {themeMode === 'dark' ? <Moon size={15} /> : 
+                   themeMode === 'light' ? <Sun size={15} /> : 
+                   <Monitor size={15} />}
                 </button>
               </div>
             </div>
           </header>
         )}
 
-        <div className={`relative z-10 ${viewMode === 'ai-chat' ? 'max-w-7xl h-screen-dynamic flex flex-col p-3 sm:p-5' : 'max-w-6xl px-3 sm:px-6 pt-3 pb-24 space-y-3.5'} mx-auto`}>
+        {/* Mobile Slide-in Navigation Drawer */}
+        <AnimatePresence>
+          {showMobileNav && viewMode !== 'ai-chat' && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[80] bg-black/50 backdrop-blur-xs lg:hidden"
+              onClick={() => setShowMobileNav(false)}
+            >
+              <motion.aside
+                initial={{ x: '100%' }}
+                animate={{ x: 0 }}
+                exit={{ x: '100%' }}
+                transition={{ type: 'spring', damping: 28, stiffness: 280 }}
+                onClick={(e) => e.stopPropagation()}
+                className="fixed top-0 right-0 bottom-0 w-72 bg-white dark:bg-[#141210] border-l border-amber-200/60 dark:border-amber-900/40 shadow-2xl p-4 flex flex-col justify-between overflow-y-auto custom-scrollbar"
+                dir="rtl"
+              >
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-amber-200/50 dark:border-amber-900/40">
+                    <div className="flex items-center gap-2">
+                      <span className="w-8 h-8 rounded-xl bg-amber-600 text-white flex items-center justify-center">
+                        <BookOpen size={16} />
+                      </span>
+                      <span className="font-kufi font-bold text-base text-amber-950 dark:text-amber-50">أقسام المنصة</span>
+                    </div>
+                    <button
+                      onClick={() => setShowMobileNav(false)}
+                      className="w-8 h-8 rounded-lg hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-800 dark:text-amber-200 flex items-center justify-center"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
 
+                  <div className="space-y-4 text-xs font-bold">
+                    <div className="space-y-1">
+                      <p className="px-2 text-[11px] text-amber-700/75 dark:text-amber-400/75">القرآن الكريم</p>
+                      <button onClick={() => { setViewMode('search'); setShowMidadAlRahman(false); }} className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl transition-colors ${viewMode === 'search' && !showMidadAlRahman ? 'bg-amber-700 text-white' : 'text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}>
+                        <Search size={16} /> <span>الرئيسية والبحث</span>
+                      </button>
+                      <button onClick={() => { setViewMode('browse'); setShowMidadAlRahman(false); }} className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl transition-colors ${viewMode === 'browse' && !showMidadAlRahman ? 'bg-amber-700 text-white' : 'text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}>
+                        <BookOpen size={16} /> <span>المصحف الشريف</span>
+                      </button>
+                      <button onClick={() => { setViewMode('bookmarks'); setShowMidadAlRahman(false); }} className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-colors ${viewMode === 'bookmarks' && !showMidadAlRahman ? 'bg-amber-700 text-white' : 'text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}>
+                        <span className="flex items-center gap-2.5"><Bookmark size={16} /> <span>المحفوظات</span></span>
+                        {bookmarks.length > 0 && <span className="px-2 py-0.5 rounded-md text-[10px] bg-amber-500/20 tabular-nums">{bookmarks.length}</span>}
+                      </button>
+                    </div>
+
+                    <div className="space-y-1">
+                      <p className="px-2 text-[11px] text-amber-700/75 dark:text-amber-400/75">الذكاء الإيماني</p>
+                      <button onClick={() => { setShowMidadAlRahman(true); setShowMobileNav(false); }} className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl transition-colors ${showMidadAlRahman ? 'bg-amber-800 text-white' : 'text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}>
+                        <PenTool size={16} /> <span>مداد الرحمن</span>
+                      </button>
+                      <button onClick={() => { setViewMode('ai-chat'); setShowMidadAlRahman(false); }} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sky-700 dark:text-sky-300 hover:bg-sky-100/70 dark:hover:bg-sky-900/30 transition-colors">
+                        <Sparkles size={16} /> <span>المساعد الذكي</span>
+                      </button>
+                      <button onClick={() => { setViewMode('image_generator'); setShowMidadAlRahman(false); }} className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl transition-colors ${viewMode === 'image_generator' && !showMidadAlRahman ? 'bg-amber-700 text-white' : 'text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}>
+                        <ImageIcon size={16} /> <span>المولد الفني</span>
+                      </button>
+                    </div>
+
+                    <div className="space-y-1">
+                      <p className="px-2 text-[11px] text-amber-700/75 dark:text-amber-400/75">المواقيت والأدوات</p>
+                      <button onClick={() => { setViewMode('prayer_times'); setShowMidadAlRahman(false); }} className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl transition-colors ${viewMode === 'prayer_times' && !showMidadAlRahman ? 'bg-amber-700 text-white' : 'text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}>
+                        <Clock size={16} /> <span>مواقيت الصلاة</span>
+                      </button>
+                      <button onClick={() => { setViewMode('duas'); setShowMidadAlRahman(false); }} className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl transition-colors ${viewMode === 'duas' && !showMidadAlRahman ? 'bg-amber-700 text-white' : 'text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}>
+                        <Heart size={16} /> <span>الأدعية والأذكار</span>
+                      </button>
+                      <button onClick={() => { setViewMode('qibla'); setShowMidadAlRahman(false); }} className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl transition-colors ${viewMode === 'qibla' && !showMidadAlRahman ? 'bg-amber-700 text-white' : 'text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}>
+                        <Compass size={16} /> <span>اتجاه القبلة</span>
+                      </button>
+                      <button onClick={() => { setViewMode('tasbih'); setShowMidadAlRahman(false); }} className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl transition-colors ${viewMode === 'tasbih' && !showMidadAlRahman ? 'bg-amber-700 text-white' : 'text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}>
+                        <Hash size={16} /> <span>السبحة الإلكترونية</span>
+                      </button>
+                      <button onClick={() => { setViewMode('calendar'); setShowMidadAlRahman(false); }} className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl transition-colors ${viewMode === 'calendar' && !showMidadAlRahman ? 'bg-amber-700 text-white' : 'text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}>
+                        <Calendar size={16} /> <span>اليومية الإسلامية</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </motion.aside>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <div className={`relative ${viewMode === 'ai-chat' ? 'max-w-7xl h-screen-dynamic flex flex-col p-3 sm:p-5 mx-auto' : 'max-w-[1440px] px-3 sm:px-6 pt-4 pb-28 mx-auto'}`}>
+
+          {/* Mobile Quick Section Strip */}
           {viewMode !== 'ai-chat' && (
-            <section className="space-y-3.5">
-              {/* Hero Banner with Octagram and Basmala */}
-              <div className="rounded-2xl bg-white/95 dark:bg-[#171412]/95 border border-amber-200/50 dark:border-amber-900/40 shadow-sm p-4 sm:p-5 flex flex-col md:flex-row items-center justify-between gap-4">
-                <div className="text-center md:text-right space-y-1.5 flex-1">
-                  <h1 className="font-bold text-amber-950 dark:text-amber-50">
-                    <QuranVerse />
-                  </h1>
-                  <p className="text-lg sm:text-xl text-amber-800/90 dark:text-amber-300/90 font-quran">
-                    بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-                  </p>
-                </div>
-                <div className="shrink-0 flex justify-center">
-                  <Octagram />
+            <nav aria-label="أقسام المنصة السريعة" className="lg:hidden mb-3.5">
+              <div className="rounded-xl bg-white/95 dark:bg-[#171412]/95 border border-amber-200/50 dark:border-amber-900/40 shadow-sm p-1 overflow-x-auto hide-scrollbar">
+                <div className="flex items-center gap-1 min-w-max">
+                  <button onClick={() => { setViewMode('search'); setShowMidadAlRahman(false); }} className={`h-8 flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${viewMode === 'search' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-sm' : 'text-amber-900/80 dark:text-amber-100/80 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}>
+                    <Search size={14} /><span>الرئيسية</span>
+                  </button>
+                  <button onClick={() => { setViewMode('browse'); setShowMidadAlRahman(false); }} className={`h-8 flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${viewMode === 'browse' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-sm' : 'text-amber-900/80 dark:text-amber-100/80 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}>
+                    <BookOpen size={14} /><span>المصحف</span>
+                  </button>
+                  <button onClick={() => setShowMidadAlRahman(true)} className={`h-8 flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${showMidadAlRahman ? 'bg-amber-800 text-white shadow-sm' : 'text-amber-900/80 dark:text-amber-100/80 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}>
+                    <PenTool size={14} /><span>مداد الرحمن</span>
+                  </button>
+                  <button onClick={() => { setViewMode('ai-chat'); setShowMidadAlRahman(false); }} className="h-8 flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 text-sky-700 dark:text-sky-300 hover:bg-sky-100/70 dark:hover:bg-sky-900/30">
+                    <Sparkles size={14} /><span>المساعد</span>
+                  </button>
+                  <button onClick={() => { setViewMode('prayer_times'); setShowMidadAlRahman(false); }} className={`h-8 flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${viewMode === 'prayer_times' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-sm' : 'text-amber-900/80 dark:text-amber-100/80 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}>
+                    <Clock size={14} /><span>المواقيت</span>
+                  </button>
+                  <button onClick={() => { setViewMode('duas'); setShowMidadAlRahman(false); }} className={`h-8 flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${viewMode === 'duas' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-sm' : 'text-amber-900/80 dark:text-amber-100/80 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}>
+                    <Heart size={14} /><span>الأدعية</span>
+                  </button>
+                  <button onClick={() => { setViewMode('qibla'); setShowMidadAlRahman(false); }} className={`h-8 flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${viewMode === 'qibla' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-sm' : 'text-amber-900/80 dark:text-amber-100/80 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}>
+                    <Compass size={14} /><span>القبلة</span>
+                  </button>
+                  <button onClick={() => { setViewMode('tasbih'); setShowMidadAlRahman(false); }} className={`h-8 flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${viewMode === 'tasbih' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-sm' : 'text-amber-900/80 dark:text-amber-100/80 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}>
+                    <Hash size={14} /><span>السبحة</span>
+                  </button>
+                  <button onClick={() => { setViewMode('bookmarks'); setShowMidadAlRahman(false); }} className={`h-8 flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${viewMode === 'bookmarks' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-sm' : 'text-amber-900/80 dark:text-amber-100/80 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}>
+                    <Bookmark size={14} /><span>المحفوظات</span>
+                  </button>
+                  <button onClick={() => { setViewMode('calendar'); setShowMidadAlRahman(false); }} className={`h-8 flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${viewMode === 'calendar' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-sm' : 'text-amber-900/80 dark:text-amber-100/80 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}>
+                    <Calendar size={14} /><span>اليومية</span>
+                  </button>
+                  <button onClick={() => { setViewMode('image_generator'); setShowMidadAlRahman(false); }} className={`h-8 flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${viewMode === 'image_generator' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-sm' : 'text-amber-900/80 dark:text-amber-100/80 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}>
+                    <ImageIcon size={14} /><span>المولد الفني</span>
+                  </button>
                 </div>
               </div>
-
-              {/* Balanced 2-Column Time & Prayer Essentials */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-stretch">
-                <HijriClock />
-                <PrayerTimesCard />
-              </div>
-
-              {/* Daily Verse Inspiration */}
-              <DailyInspiration />
-            </section>
+            </nav>
           )}
 
-          {/* Workspace Navigation Strip */}
-          <nav aria-label="أقسام المنصة" className={`${viewMode === 'ai-chat' ? 'mb-2' : ''}`}>
-            <div className="rounded-xl bg-white/95 dark:bg-[#171412]/95 border border-amber-200/50 dark:border-amber-900/40 shadow-sm p-1 overflow-x-auto hide-scrollbar">
-              <div className="flex items-center gap-1 min-w-max lg:justify-center">
-                <button 
-                  onClick={() => { setViewMode('search'); setShowMidadAlRahman(false); }} 
-                  className={`h-8 flex items-center gap-1.5 px-2.5 sm:px-3 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${viewMode === 'search' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-sm' : 'text-amber-900/80 dark:text-amber-100/80 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}
-                >
-                  <Search size={14} />
-                  <span>البحث</span>
-                </button>
+          <div className={viewMode === 'ai-chat' ? 'flex-1 min-h-0 flex flex-col' : 'flex flex-col lg:flex-row gap-5 items-start'}>
+            {/* Desktop Structured RTL Sidebar Rail */}
+            {viewMode !== 'ai-chat' && (
+              <aside aria-label="أقسام المنصة" className="hidden lg:flex flex-col w-60 xl:w-64 shrink-0 sticky top-[4.5rem] max-h-[calc(100vh-5.5rem)] overflow-y-auto custom-scrollbar bg-white/95 dark:bg-[#171412]/95 border border-amber-200/50 dark:border-amber-900/40 rounded-2xl shadow-sm p-3 space-y-4">
+                <div className="space-y-1">
+                  <p className="px-2.5 text-[11px] font-bold text-amber-700/75 dark:text-amber-400/75">القرآن والبحث</p>
+                  <button
+                    onClick={() => { setViewMode('search'); setShowMidadAlRahman(false); }}
+                    className={`w-full h-9 px-3 rounded-xl text-xs font-bold flex items-center gap-2.5 transition-colors ${viewMode === 'search' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-xs' : 'text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}
+                  >
+                    <Search size={15} /><span>الرئيسية والبحث</span>
+                  </button>
+                  <button
+                    onClick={() => { setViewMode('browse'); setShowMidadAlRahman(false); }}
+                    className={`w-full h-9 px-3 rounded-xl text-xs font-bold flex items-center gap-2.5 transition-colors ${viewMode === 'browse' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-xs' : 'text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}
+                  >
+                    <BookOpen size={15} /><span>المصحف الشريف</span>
+                  </button>
+                  <button
+                    onClick={() => { setViewMode('bookmarks'); setShowMidadAlRahman(false); }}
+                    className={`w-full h-9 px-3 rounded-xl text-xs font-bold flex items-center justify-between transition-colors ${viewMode === 'bookmarks' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-xs' : 'text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}
+                  >
+                    <span className="flex items-center gap-2.5"><Bookmark size={15} /><span>المحفوظات</span></span>
+                    {bookmarks.length > 0 && (
+                      <span className={`px-1.5 py-0.5 rounded-md text-[10px] tabular-nums ${viewMode === 'bookmarks' && !showMidadAlRahman ? 'bg-white/20 text-white' : 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200'}`}>
+                        {bookmarks.length}
+                      </span>
+                    )}
+                  </button>
+                </div>
 
-                <button 
-                  onClick={() => { setViewMode('browse'); setShowMidadAlRahman(false); }} 
-                  className={`h-8 flex items-center gap-1.5 px-2.5 sm:px-3 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${viewMode === 'browse' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-sm' : 'text-amber-900/80 dark:text-amber-100/80 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}
-                >
-                  <BookOpen size={14} />
-                  <span>المصحف</span>
-                </button>
+                <div className="space-y-1 pt-3 border-t border-amber-200/40 dark:border-amber-900/30">
+                  <p className="px-2.5 text-[11px] font-bold text-amber-700/75 dark:text-amber-400/75">الذكاء الإيماني</p>
+                  <button
+                    onClick={() => setShowMidadAlRahman(true)}
+                    className={`w-full h-9 px-3 rounded-xl text-xs font-bold flex items-center gap-2.5 transition-colors ${showMidadAlRahman ? 'bg-amber-800 text-white shadow-xs' : 'text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}
+                  >
+                    <PenTool size={15} /><span>مداد الرحمن</span>
+                  </button>
+                  <button
+                    onClick={() => { setViewMode('ai-chat'); setShowMidadAlRahman(false); }}
+                    className="w-full h-9 px-3 rounded-xl text-xs font-bold flex items-center gap-2.5 text-sky-700 dark:text-sky-300 hover:bg-sky-100/70 dark:hover:bg-sky-900/30 transition-colors"
+                  >
+                    <Sparkles size={15} /><span>المساعد الذكي</span>
+                  </button>
+                  <button
+                    onClick={() => { setViewMode('image_generator'); setShowMidadAlRahman(false); }}
+                    className={`w-full h-9 px-3 rounded-xl text-xs font-bold flex items-center gap-2.5 transition-colors ${viewMode === 'image_generator' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-xs' : 'text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}
+                  >
+                    <ImageIcon size={15} /><span>المولد الفني</span>
+                  </button>
+                </div>
 
-                <button 
-                  onClick={() => setShowMidadAlRahman(true)} 
-                  className={`h-8 flex items-center gap-1.5 px-2.5 sm:px-3 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${showMidadAlRahman ? 'bg-amber-800 text-white shadow-sm' : 'text-amber-900/80 dark:text-amber-100/80 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}
-                >
-                  <PenTool size={14} />
-                  <span>مداد الرحمن</span>
-                </button>
-
-                <button 
-                  onClick={() => { setViewMode('ai-chat'); setShowMidadAlRahman(false); }} 
-                  className={`h-8 flex items-center gap-1.5 px-2.5 sm:px-3 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${viewMode === 'ai-chat' && !showMidadAlRahman ? 'bg-sky-700 text-white shadow-sm' : 'text-sky-700 dark:text-sky-300 hover:bg-sky-100/70 dark:hover:bg-sky-900/30'}`}
-                >
-                  <Sparkles size={14} />
-                  <span>المساعد</span>
-                </button>
-
-                <div className="w-px h-4 bg-amber-200 dark:bg-amber-800/60 mx-0.5 shrink-0" />
-
-                <button 
-                  onClick={() => { setViewMode('duas'); setShowMidadAlRahman(false); }} 
-                  className={`h-8 flex items-center gap-1.5 px-2.5 sm:px-3 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${viewMode === 'duas' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-sm' : 'text-amber-900/80 dark:text-amber-100/80 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}
-                >
-                  <Heart size={14} />
-                  <span>الأدعية</span>
-                </button>
-
-                <button 
-                  onClick={() => { setViewMode('qibla'); setShowMidadAlRahman(false); }} 
-                  className={`h-8 flex items-center gap-1.5 px-2.5 sm:px-3 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${viewMode === 'qibla' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-sm' : 'text-amber-900/80 dark:text-amber-100/80 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}
-                >
-                  <Compass size={14} />
-                  <span>القبلة</span>
-                </button>
-
-                <button 
-                  onClick={() => { setViewMode('tasbih'); setShowMidadAlRahman(false); }} 
-                  className={`h-8 flex items-center gap-1.5 px-2.5 sm:px-3 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${viewMode === 'tasbih' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-sm' : 'text-amber-900/80 dark:text-amber-100/80 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}
-                >
-                  <Hash size={14} />
-                  <span>السبحة</span>
-                </button>
-
-                <button 
-                  onClick={() => { setViewMode('bookmarks'); setShowMidadAlRahman(false); }} 
-                  className={`h-8 flex items-center gap-1.5 px-2.5 sm:px-3 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${viewMode === 'bookmarks' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-sm' : 'text-amber-900/80 dark:text-amber-100/80 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}
-                >
-                  <Bookmark size={14} />
-                  <span>المحفوظات</span>
-                </button>
-
-                <button 
-                  onClick={() => { setViewMode('calendar'); setShowMidadAlRahman(false); }} 
-                  className={`h-8 flex items-center gap-1.5 px-2.5 sm:px-3 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${viewMode === 'calendar' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-sm' : 'text-amber-900/80 dark:text-amber-100/80 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}
-                >
-                  <Calendar size={14} />
-                  <span>اليومية</span>
-                </button>
-              </div>
-            </div>
-          </nav>
-
-        <main className="space-y-4">
-          {/* Settings Panel */}
-          <AnimatePresence>
-            {showSettings && (
-              <SettingsPanel
-                show={showSettings}
-                onClose={() => setShowSettings(false)}
-                provider={provider}
-                apiKeyInput={apiKeyInput}
-                selectedTranslation={selectedTranslation}
-                selectedQiraat={selectedQiraat}
-                fontSize={fontSize}
-                fontFamily={fontFamily}
-                onProviderChange={handleProviderChange}
-                onApiKeyChange={handleApiKeyChange}
-                onTranslationChange={setSelectedTranslation}
-                onQiraatChange={setSelectedQiraat}
-                onFontSizeChange={setFontSize}
-                onFontFamilyChange={setFontFamily}
-                selectedVoice={selectedVoice}
-                onVoiceChange={setSelectedVoice}
-                ttsModel={ttsModel}
-                onTtsModelChange={setTtsModel}
-                aiRecitationSettings={aiRecitationSettings}
-                onAiRecitationSettingsChange={setAiRecitationSettings}
-                humanRecitationSettings={humanRecitationSettings}
-                onHumanRecitationSettingsChange={setHumanRecitationSettings}
-                onResetApp={() => {
-                  localStorage.removeItem('quran_app_unlocked_v2');
-                  localStorage.removeItem('app_unlocked');
-                  setIsUnlocked(false);
-                  setShowSettings(false);
-                }}
-                onRefreshModels={async () => {
-                  await fetchAllProvidersModels(true);
-                }}
-              />
+                <div className="space-y-1 pt-3 border-t border-amber-200/40 dark:border-amber-900/30">
+                  <p className="px-2.5 text-[11px] font-bold text-amber-700/75 dark:text-amber-400/75">المواقيت والأدوات</p>
+                  <button
+                    onClick={() => { setViewMode('prayer_times'); setShowMidadAlRahman(false); }}
+                    className={`w-full h-9 px-3 rounded-xl text-xs font-bold flex items-center gap-2.5 transition-colors ${viewMode === 'prayer_times' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-xs' : 'text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}
+                  >
+                    <Clock size={15} /><span>مواقيت الصلاة</span>
+                  </button>
+                  <button
+                    onClick={() => { setViewMode('duas'); setShowMidadAlRahman(false); }}
+                    className={`w-full h-9 px-3 rounded-xl text-xs font-bold flex items-center gap-2.5 transition-colors ${viewMode === 'duas' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-xs' : 'text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}
+                  >
+                    <Heart size={15} /><span>الأدعية والأذكار</span>
+                  </button>
+                  <button
+                    onClick={() => { setViewMode('qibla'); setShowMidadAlRahman(false); }}
+                    className={`w-full h-9 px-3 rounded-xl text-xs font-bold flex items-center gap-2.5 transition-colors ${viewMode === 'qibla' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-xs' : 'text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}
+                  >
+                    <Compass size={15} /><span>اتجاه القبلة</span>
+                  </button>
+                  <button
+                    onClick={() => { setViewMode('tasbih'); setShowMidadAlRahman(false); }}
+                    className={`w-full h-9 px-3 rounded-xl text-xs font-bold flex items-center gap-2.5 transition-colors ${viewMode === 'tasbih' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-xs' : 'text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}
+                  >
+                    <Hash size={15} /><span>السبحة الإلكترونية</span>
+                  </button>
+                  <button
+                    onClick={() => { setViewMode('calendar'); setShowMidadAlRahman(false); }}
+                    className={`w-full h-9 px-3 rounded-xl text-xs font-bold flex items-center gap-2.5 transition-colors ${viewMode === 'calendar' && !showMidadAlRahman ? 'bg-amber-700 text-white shadow-xs' : 'text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'}`}
+                  >
+                    <Calendar size={15} /><span>اليومية الإسلامية</span>
+                  </button>
+                </div>
+              </aside>
             )}
-          </AnimatePresence>
 
-          <AnimatePresence mode="wait">
-            {viewMode === 'search' ? (
-              <motion.div key="search" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="space-y-3.5">
+            <main className="flex-1 min-w-0 w-full space-y-4">
+              {/* Settings Panel */}
+              <AnimatePresence>
+                {showSettings && (
+                  <SettingsPanel
+                    show={showSettings}
+                    onClose={() => setShowSettings(false)}
+                    provider={provider}
+                    apiKeyInput={apiKeyInput}
+                    selectedTranslation={selectedTranslation}
+                    selectedQiraat={selectedQiraat}
+                    fontSize={fontSize}
+                    fontFamily={fontFamily}
+                    onProviderChange={handleProviderChange}
+                    onApiKeyChange={handleApiKeyChange}
+                    onTranslationChange={setSelectedTranslation}
+                    onQiraatChange={setSelectedQiraat}
+                    onFontSizeChange={setFontSize}
+                    onFontFamilyChange={setFontFamily}
+                    selectedVoice={selectedVoice}
+                    onVoiceChange={setSelectedVoice}
+                    ttsModel={ttsModel}
+                    onTtsModelChange={setTtsModel}
+                    aiRecitationSettings={aiRecitationSettings}
+                    onAiRecitationSettingsChange={setAiRecitationSettings}
+                    humanRecitationSettings={humanRecitationSettings}
+                    onHumanRecitationSettingsChange={setHumanRecitationSettings}
+                    onResetApp={() => {
+                      localStorage.removeItem('quran_app_unlocked_v2');
+                      localStorage.removeItem('app_unlocked');
+                      setIsUnlocked(false);
+                      setShowSettings(false);
+                    }}
+                    onRefreshModels={async () => {
+                      await fetchAllProvidersModels(true);
+                    }}
+                  />
+                )}
+              </AnimatePresence>
+
+              <AnimatePresence mode="wait">
+                {viewMode === 'search' ? (
+                  <motion.div key="search" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="space-y-4">
+                    {/* Home Overview Cards */}
+                    <section className="space-y-3.5">
+                      <div className="rounded-2xl bg-white/95 dark:bg-[#171412]/95 border border-amber-200/60 dark:border-amber-900/40 shadow-sm p-4 sm:p-5 flex flex-col md:flex-row items-center justify-between gap-4">
+                        <div className="text-center md:text-right space-y-1.5 flex-1">
+                          <h1 className="font-bold text-amber-950 dark:text-amber-50">
+                            <QuranVerse />
+                          </h1>
+                          <p className="text-lg sm:text-xl text-amber-800/90 dark:text-amber-300/90 font-quran">
+                            بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+                          </p>
+                        </div>
+                        <div className="shrink-0 flex justify-center">
+                          <Octagram />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5 items-stretch">
+                        <HijriClock />
+                        <PrayerTimesCard />
+                      </div>
+
+                      {/* Daily Ayah for reflection right after clock and prayer times bar */}
+                      <DailyInspiration />
+                    </section>
                 {/* Recent Surahs */}
                 {recentSurahs.length > 0 && (
                   <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar px-1">
@@ -3102,6 +3304,8 @@ function App() {
                     </motion.div>
                   )}
                 </div>
+
+
               </motion.div>
           ) : viewMode === 'browse' ? (
               <motion.div key="browse" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="space-y-5">
@@ -3698,8 +3902,37 @@ function App() {
                   )}
                 </div>
               </motion.div>
+            ) : viewMode === 'prayer_times' ? (
+              <motion.div key="prayer_times" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="max-w-4xl mx-auto space-y-4">
+                <div className="bg-white/95 dark:bg-[#171412]/95 rounded-2xl border border-amber-200/50 dark:border-amber-900/40 shadow-sm p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-xl bg-amber-100/80 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                      <Clock size={22} />
+                    </div>
+                    <div>
+                      <h2 className="text-xl sm:text-2xl font-bold text-amber-950 dark:text-amber-50 font-kufi">مواقيت الصلاة والتوقيت الهجري</h2>
+                      <p className="text-xs sm:text-sm text-amber-800/70 dark:text-amber-200/65 mt-0.5">متابعة مواعيد الصلوات الخمس والثلث الأخير حسب موقعك</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setViewMode('qibla')}
+                    className="h-9 px-4 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-bold text-xs inline-flex items-center gap-1.5 transition-colors self-start sm:self-center shrink-0"
+                  >
+                    <Compass size={15} />
+                    <span>اتجاه القبلة</span>
+                  </button>
+                </div>
+                <HijriClock />
+                <PrayerTimesCard defaultExpanded />
+              </motion.div>
+            ) : viewMode === 'image_generator' ? (
+              <motion.div key="image_generator" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="max-w-5xl mx-auto">
+                <Suspense fallback={<div className="p-10 text-center text-amber-700 dark:text-amber-300"><Loader2 className="w-8 h-8 animate-spin mx-auto mb-2" />جاري تحميل المولد الفني...</div>}>
+                  <ImageGenerator />
+                </Suspense>
+              </motion.div>
             ) : viewMode === 'calendar' ? (
-              <motion.div key="calendar" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
+              <motion.div key="calendar" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
                 <Suspense fallback={null}>
                   <IslamicCalendar />
                 </Suspense>
@@ -3709,29 +3942,9 @@ function App() {
             ) : null}
           </AnimatePresence>
         </main>
+        </div>
 
-        {/* Full-Screen Smart Assistant */}
-        {viewMode === 'ai-chat' && (
-          <Suspense fallback={null}>
-            <AIHub 
-              isOpen={true} 
-              onClose={() => setViewMode('search')} 
-              provider={provider} 
-              currentContext={aiContext}
-              isFullScreen={true}
-              onAction={handleAIAction}
-              selectedVoice={selectedVoice}
-              viewMode={viewMode}
-              lastSearchedText={lastSearchedText}
-              selectedReciter={selectedReciter}
-              selectedQiraat={selectedQiraat}
-              selectedTafsir={selectedTafsir}
-              selectedTranslation={selectedTranslation}
-            />
-          </Suspense>
-        )}
-
-        {/* Midad Al-Rahman - Moved to end for better stacking context */}
+        {/* Midad Al-Rahman Overlay */}
         <AnimatePresence>
           {showMidadAlRahman && (
             <Suspense fallback={null}>
@@ -3815,16 +4028,18 @@ function App() {
           )}
         </AnimatePresence>
 
-        {/* AI Hub Component */}
+        {/* Single Unified AI Hub Instance (Full-Screen or Modal Drawer) */}
         <Suspense fallback={null}>
           <AIHub 
-            isOpen={showAIHub} 
+            isOpen={showAIHub || viewMode === 'ai-chat'} 
             onClose={() => {
+              if (viewMode === 'ai-chat') setViewMode('search');
               setShowAIHub(false);
               setAiHubInitialInput('');
             }} 
             currentContext={aiContext}
             provider={provider}
+            isFullScreen={viewMode === 'ai-chat'}
             onAction={handleAIAction}
             selectedVoice={selectedVoice}
             viewMode={viewMode}

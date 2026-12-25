@@ -53,9 +53,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'b
           >
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2.5">
-                <img src="/pwa-192x192.png" alt="Mydad live" className="w-10 h-10 rounded-xl border border-amber-300/40" />
+                <img src="/pwa-192x192.png" alt="مداد الرحمن" className="w-10 h-10 rounded-xl border border-amber-300/40" />
                 <h3 className="text-base font-bold text-amber-950 dark:text-amber-50">
-                  تثبيت Mydad live على جهازك
+                  تثبيت تطبيق مداد الرحمن
                 </h3>
               </div>
               <button

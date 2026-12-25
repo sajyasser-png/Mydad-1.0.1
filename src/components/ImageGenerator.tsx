@@ -239,7 +239,7 @@ export const ImageGenerator: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 lg:min-h-0 overflow-y-auto lg:overflow-hidden custom-scrollbar pb-8">
+      <div className={`grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 ${isExpanded ? 'lg:min-h-0 overflow-y-auto lg:overflow-hidden' : ''} custom-scrollbar pb-8`}>
         {/* Left Column: Input & Settings */}
         <div className="lg:col-span-5 flex flex-col gap-5 lg:overflow-y-auto custom-scrollbar pb-4">
           {/* Main Input Area */}

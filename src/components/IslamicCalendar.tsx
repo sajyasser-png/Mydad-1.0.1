@@ -126,7 +126,14 @@ export const IslamicCalendar = () => {
             <p className="text-xs sm:text-sm text-amber-700 dark:text-amber-400 tabular-nums">{viewHijri.monthName} {viewHijri.year} هـ</p>
           </div>
         </div>
-        <div className="flex gap-1.5">
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => setViewDate(new Date())}
+            className="h-9 px-3 flex items-center justify-center bg-amber-100/80 dark:bg-amber-900/40 hover:bg-amber-200/80 dark:hover:bg-amber-900/60 rounded-xl transition-colors text-xs font-bold text-amber-900 dark:text-amber-100"
+            title="العودة للشهر الحالي"
+          >
+            اليوم
+          </button>
           <button onClick={prevMonth} className="w-9 h-9 flex items-center justify-center bg-amber-50 dark:bg-amber-900/30 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded-xl transition-colors text-amber-800 dark:text-amber-200" title="الشهر السابق">
             <ChevronRight size={18} />
           </button>
@@ -163,9 +170,18 @@ export const IslamicCalendar = () => {
       )}
 
       <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
-        {['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'].map(day => (
-          <div key={day} className="text-center text-xs font-bold text-amber-700/80 dark:text-amber-400/80 py-1.5">
-            {day}
+        {[
+          { short: 'أحد', full: 'الأحد' },
+          { short: 'إثنين', full: 'الإثنين' },
+          { short: 'ثلاثاء', full: 'الثلاثاء' },
+          { short: 'أربعاء', full: 'الأربعاء' },
+          { short: 'خميس', full: 'الخميس' },
+          { short: 'جمعة', full: 'الجمعة' },
+          { short: 'سبت', full: 'السبت' },
+        ].map(day => (
+          <div key={day.short} className="text-center text-[11px] sm:text-xs font-bold text-amber-700/85 dark:text-amber-400/85 py-1.5">
+            <span className="sm:hidden">{day.short}</span>
+            <span className="hidden sm:inline">{day.full}</span>
           </div>
         ))}
         {renderCalendarDays()}

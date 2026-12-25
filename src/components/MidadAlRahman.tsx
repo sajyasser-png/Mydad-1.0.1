@@ -125,8 +125,7 @@ export const MidadAlRahman = React.memo(({
   });
 
   const [enableWebSearch, setEnableWebSearch] = useState<boolean>(() => {
-    const saved = localStorage.getItem('midad_web_search');
-    return saved === null ? true : saved === 'true';
+    return localStorage.getItem('midad_web_search') === 'true';
   });
 
   const [enableDeepThinking, setEnableDeepThinking] = useState<boolean>(() => {
@@ -146,18 +145,15 @@ export const MidadAlRahman = React.memo(({
   });
 
   const [isEarEnabled, setIsEarEnabled] = useState<boolean>(() => {
-    const saved = localStorage.getItem('midad_ear_enabled');
-    return saved === null ? true : saved === 'true';
+    return localStorage.getItem('midad_ear_enabled') === 'true';
   });
 
   const [isNetworkEnabled, setIsNetworkEnabled] = useState<boolean>(() => {
-    const saved = localStorage.getItem('midad_network_enabled');
-    return saved === null ? true : saved === 'true';
+    return localStorage.getItem('midad_network_enabled') === 'true';
   });
 
   const [isSandboxEnabled, setIsSandboxEnabled] = useState<boolean>(() => {
-    const saved = localStorage.getItem('midad_sandbox_enabled');
-    return saved === null ? true : saved === 'true';
+    return localStorage.getItem('midad_sandbox_enabled') === 'true';
   });
 
   const [isZenMode, setIsZenMode] = useState<boolean>(() => {
@@ -804,7 +800,9 @@ ${enableDeepThinking ? 'تنبيه: خاصية التفكير العميق مف�
 
 تنسيق البطاقات والتجويد الملون: حرية كاملة وبدون أي قيود! يُشجع ويرحّب بعرض الآيات والنصوص القرآنية داخل بطاقات HTML أنيقة ومزخرفة مع تلوين كامل لأحكام التجويد (الأحمر للمدود، الأخضر للغنة والإخفاء، الأزرق للقلقلة، الذهبي ورؤوس الآيات بالأصفر/البرتقالي). أبدع في تصميم البطاقات بظلال وإطارات وألوان راقية وجذابة. 
 
-توليد الصور والفن الرقمي عبر Pollinations AI: يمين مداد مجهز بقدرة كاملة على توليد لوحات بصريّة رقمية إلهامية تعكس المعاني الكونية والتاريخية والروحانية للآيات عند طلب المستخدم أو عند الرغبة في تعزيز البصيرة. يمكنك تضمين صور Pollinations مباشرة بتنسيق Markdown مثل ![وصف اللوحة](https://image.pollinations.ai/p/English_Prompt_Description?width=800&height=800&nologo=true&seed=12345&enhance=true)!
+${enableSpiritualImage
+  ? 'توليد الصور والفن الرقمي عبر Pollinations AI (مفعل من المستخدم): يمكنك تضمين صور ولوحات بصرية إلهامية عبر Markdown مثل ![وصف اللوحة](https://image.pollinations.ai/p/English_Prompt_Description?width=800&height=800&nologo=true&seed=12345&enhance=true) عند الحاجة.'
+  : 'تنبيه هام حول الصور: ميزة توليد الصور التلقائية ضمن الرسائل معطلة حالياً من المستخدم. يُمنع منعاً باتاً تضمين أو توليد أي صور أو روابط صور Markdown (مثل ![...](...)) أو روابط pollinations داخل ردودك.'}
 
 الاستشهاد: القرآن فيه آلاف الآيات والسنة فيها مئات الآلاف من الأحاديث، لذا استكشف سوراً ومواضيع بعيدة، ولا تحصر نفسك في نفس الآيات المشهورة أو آيات السكينة والحرز في كل رسالة وإلا ستصبح مملاً!
 
@@ -1930,7 +1928,7 @@ ${response.content}`;
               >
                 <History size={16} />
               </button>
-              <h2 className="text-sm font-bold text-amber-900 dark:text-amber-100 font-kufi whitespace-nowrap">مداد الرحمن</h2>
+              <h2 className="hidden sm:block text-sm font-bold text-amber-900 dark:text-amber-100 font-kufi whitespace-nowrap">مداد الرحمن</h2>
             </div>
             
             <div className="relative flex-1 min-w-0 flex items-center h-full overflow-hidden">
@@ -2342,12 +2340,12 @@ ${response.content}`;
                   <History size={18} /> سجل المداد
                 </h3>
                 <div className="flex gap-1">
-                  <button onClick={exportChats} className="p-1.5 hover:bg-amber-100 rounded-lg text-amber-700" title="تصدير السجل"><Download size={16} /></button>
-                  <label className="p-1.5 hover:bg-amber-100 rounded-lg text-amber-700 cursor-pointer" title="استيراد السجل">
+                  <button onClick={exportChats} className="p-1.5 hover:bg-amber-100 dark:hover:bg-amber-900/40 rounded-lg text-amber-700 dark:text-amber-300" title="تصدير السجل"><Download size={16} /></button>
+                  <label className="p-1.5 hover:bg-amber-100 dark:hover:bg-amber-900/40 rounded-lg text-amber-700 dark:text-amber-300 cursor-pointer" title="استيراد السجل">
                     <Upload size={16} />
                     <input type="file" className="hidden" onChange={importChats} accept=".json" />
                   </label>
-                  <button onClick={() => setShowHistory(false)} className="p-1.5 hover:bg-amber-100 rounded-lg"><X size={18} /></button>
+                  <button onClick={() => setShowHistory(false)} className="p-1.5 hover:bg-amber-100 dark:hover:bg-amber-900/40 rounded-lg text-amber-800 dark:text-amber-200"><X size={18} /></button>
                 </div>
               </div>
               <div className="p-3 border-b border-amber-100 dark:border-amber-900">
@@ -2412,21 +2410,21 @@ ${response.content}`;
                                 <div className="absolute top-2 left-2 flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-white/80 dark:bg-black/80 backdrop-blur-sm p-1 rounded-lg shadow-sm">
                                   <button 
                                     onClick={(e) => togglePinChat(chat.id, e)}
-                                    className={`p-1.5 rounded-md transition-all ${chat.pinned ? 'text-amber-600 bg-amber-100' : 'text-amber-400 hover:bg-amber-50 hover:text-amber-600'}`}
+                                    className={`p-1.5 rounded-md transition-all ${chat.pinned ? 'text-amber-600 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/50' : 'text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/30 hover:text-amber-600 dark:hover:text-amber-300'}`}
                                     title={chat.pinned ? "إلغاء التثبيت" : "تثبيت"}
                                   >
                                     <Pin size={12} className={chat.pinned ? "fill-current" : ""} />
                                   </button>
                                   <button 
                                     onClick={(e) => startEditTitle(chat, e)}
-                                    className="p-1.5 text-blue-400 hover:bg-blue-50 hover:text-blue-600 rounded-md transition-all"
+                                    className="p-1.5 text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 hover:text-blue-600 dark:hover:text-blue-300 rounded-md transition-all"
                                     title="تعديل العنوان"
                                   >
                                     <Edit2 size={12} />
                                   </button>
                                   <button 
                                     onClick={(e) => deleteChat(chat.id, e)}
-                                    className="p-1.5 text-red-400 hover:bg-red-50 hover:text-red-600 rounded-md transition-all"
+                                    className="p-1.5 text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-600 dark:hover:text-red-300 rounded-md transition-all"
                                     title="حذف"
                                   >
                                     <Trash2 size={12} />
@@ -2442,7 +2440,7 @@ ${response.content}`;
                 )}
                 <button 
                   onClick={() => setShowClearAllConfirm(true)}
-                  className="w-full p-2 text-[10px] text-red-500 hover:bg-red-50 rounded-lg flex items-center justify-center gap-1 transition-colors mt-4"
+                  className="w-full p-2 text-[10px] text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg flex items-center justify-center gap-1 transition-colors mt-4"
                 >
                   <Trash2 size={12} /> مسح السجل بالكامل
                 </button>
@@ -2464,7 +2462,7 @@ ${response.content}`;
                 <h3 className="font-bold text-amber-900 dark:text-amber-100 flex items-center gap-2">
                   <Settings size={18} /> إعدادات المداد
                 </h3>
-                <button onClick={() => setShowSettings(false)} className="p-1 hover:bg-amber-100 rounded-lg"><X size={18} /></button>
+                <button onClick={() => setShowSettings(false)} className="p-1 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-800 dark:text-amber-200 rounded-lg"><X size={18} /></button>
               </div>
 
               <div className="flex-1 overflow-y-auto p-4 pb-12 space-y-6">
@@ -2481,7 +2479,7 @@ ${response.content}`;
                           safeLocalStorageSet('midad_provider', key);
                           safeLocalStorageSet('midad_model', defaultM);
                         }}
-                        className={`flex items-center justify-between p-3 rounded-xl border transition-all ${selectedProvider === key ? 'bg-amber-100 border-amber-400 text-amber-900' : 'bg-amber-50/30 border-amber-100 text-amber-700 hover:border-amber-300'}`}
+                        className={`flex items-center justify-between p-3 rounded-xl border transition-all ${selectedProvider === key ? 'bg-amber-100 border-amber-400 text-amber-900 dark:bg-amber-900/40 dark:border-amber-600 dark:text-amber-100' : 'bg-amber-50/30 border-amber-100 text-amber-700 hover:border-amber-300 dark:bg-stone-900/60 dark:border-amber-900/40 dark:text-amber-300 dark:hover:border-amber-700'}`}
                       >
                         <div className="flex items-center gap-3">
                           {key === 'gemini' && <Brain size={18} className="text-blue-500" />}
@@ -2517,7 +2515,7 @@ ${response.content}`;
                           setProviderApiKey(selectedProvider, val);
                         }}
                         placeholder="أدخل مفتاحك ليُعتمد فوراً (أو اتركه فارغاً للمدمج)"
-                        className="w-full p-2.5 rounded-xl border border-amber-200 dark:border-amber-800 bg-white dark:bg-black/40 text-xs outline-none focus:ring-2 focus:ring-amber-500/30"
+                        className="w-full p-2.5 pr-16 rounded-xl border border-amber-200 dark:border-amber-800 bg-white dark:bg-black/40 text-xs outline-none focus:ring-2 focus:ring-amber-500/30 text-amber-950 dark:text-amber-100"
                         dir="ltr"
                       />
                       {providerApiKey.trim() && (
@@ -2850,32 +2848,28 @@ ${response.content}`;
                     <Lightbulb size={12} />
                     <span>فكرة</span>
                   </button>
-                  {isNetworkEnabled && (
-                    <>
-                      <button 
-                        onClick={() => setEnableGroundedResearch(!enableGroundedResearch)}
-                        className={`h-7 flex items-center gap-1 px-2 rounded-lg font-medium whitespace-nowrap transition-colors shrink-0 ${enableGroundedResearch ? 'bg-teal-600 text-white' : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70'}`}
-                        title="البحث الموثق"
-                      >
-                        <Compass size={12} />
-                        <span>موثق</span>
-                      </button>
-                      <button 
-                        onClick={() => setEnableDeepThinking(!enableDeepThinking)}
-                        className={`h-7 w-7 flex items-center justify-center rounded-lg transition-colors shrink-0 ${enableDeepThinking ? 'bg-amber-600 text-white' : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-500 hover:text-amber-600'}`}
-                        title="التفكير العميق"
-                      >
-                        <Lightbulb size={12} />
-                      </button>
-                      <button 
-                        onClick={() => setEnableWebSearch(!enableWebSearch)}
-                        className={`h-7 w-7 flex items-center justify-center rounded-lg transition-colors shrink-0 ${enableWebSearch ? 'bg-emerald-600 text-white' : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-500 hover:text-emerald-600'}`}
-                        title="بحث الويب"
-                      >
-                        <Globe size={12} />
-                      </button>
-                    </>
-                  )}
+                  <button 
+                    onClick={() => setEnableGroundedResearch(!enableGroundedResearch)}
+                    className={`h-7 flex items-center gap-1 px-2 rounded-lg font-medium whitespace-nowrap transition-colors shrink-0 ${enableGroundedResearch ? 'bg-teal-600 text-white' : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70'}`}
+                    title="البحث الموثق"
+                  >
+                    <Compass size={12} />
+                    <span>موثق</span>
+                  </button>
+                  <button 
+                    onClick={() => setEnableDeepThinking(!enableDeepThinking)}
+                    className={`h-7 w-7 flex items-center justify-center rounded-lg transition-colors shrink-0 ${enableDeepThinking ? 'bg-amber-600 text-white' : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-500 hover:text-amber-600'}`}
+                    title="التفكير العميق"
+                  >
+                    <Lightbulb size={12} />
+                  </button>
+                  <button 
+                    onClick={() => setEnableWebSearch(!enableWebSearch)}
+                    className={`h-7 w-7 flex items-center justify-center rounded-lg transition-colors shrink-0 ${enableWebSearch ? 'bg-emerald-600 text-white' : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-500 hover:text-emerald-600'}`}
+                    title="بحث الويب"
+                  >
+                    <Globe size={12} />
+                  </button>
                 </div>
               )}
               

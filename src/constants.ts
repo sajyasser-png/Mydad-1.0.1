@@ -110,3 +110,28 @@ export const QIRAAT = [
   { id: 'ishaq', name: 'إسحاق عن خلف العاشر' },
   { id: 'idris', name: 'إدريس عن خلف العاشر' }
 ];
+
+export interface CityCoords {
+  name: string;
+  lat: number;
+  lon: number;
+}
+
+export const MAJOR_CITIES: CityCoords[] = [
+  { name: 'مكة المكرمة', lat: 21.4225, lon: 39.8262 },
+  { name: 'المدينة المنورة', lat: 24.4672, lon: 39.6111 },
+  { name: 'الرياض', lat: 24.7136, lon: 46.6753 },
+  { name: 'جدة', lat: 21.4858, lon: 39.1925 },
+  { name: 'القاهرة', lat: 30.0444, lon: 31.2357 },
+  { name: 'الدار البيضاء', lat: 33.5731, lon: -7.5898 },
+  { name: 'الرباط', lat: 34.0209, lon: -6.8416 },
+  { name: 'دبي', lat: 25.2048, lon: 55.2708 },
+  { name: 'الدوحة', lat: 25.2854, lon: 51.5310 },
+  { name: 'عمان', lat: 31.9454, lon: 35.9284 },
+  { name: 'تونس', lat: 36.8065, lon: 10.1815 },
+  { name: 'الجزائر', lat: 36.7538, lon: 3.0588 },
+  { name: 'إسطنبول', lat: 41.0082, lon: 28.9784 },
+  { name: 'لندن', lat: 51.5074, lon: -0.1278 },
+  { name: 'باريس', lat: 48.8566, lon: 2.3522 },
+];
+

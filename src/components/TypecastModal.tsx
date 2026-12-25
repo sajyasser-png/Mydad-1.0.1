@@ -16,7 +16,7 @@ export const TypecastModal: React.FC<TypecastModalProps> = ({ isOpen, onClose, t
       {isOpen && (
         <motion.div 
           key="typecast-modal" 
-          className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4" 
+          className="fixed inset-0 z-[150] flex items-center justify-center p-2 sm:p-4" 
           dir="rtl"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}

@@ -1,6 +1,7 @@
 import { motion, AnimatePresence } from 'motion/react';
 import { Play, Pause, Square, SkipBack, SkipForward, Download, Share2 } from 'lucide-react';
 import { downloadAudio, shareAudio } from '../services/audioCacheService';
+import { getSurahDisplayName } from '../lib/utils';
 
 interface PlaybackControlsProps {
   isPlaying: boolean;
@@ -27,7 +28,8 @@ export const PlaybackControls = ({
   skipForward,
   skipBackward,
 }: PlaybackControlsProps) => {
-  const surahName = quranData?.find(s => s.id === activeAyah?.surah)?.name || '';
+  const rawSurahName = quranData?.find(s => s.id === activeAyah?.surah)?.name || '';
+  const surahName = rawSurahName ? getSurahDisplayName(rawSurahName) : '';
   const ayahNumber = activeAyah?.ayah === 0 ? 1 : activeAyah?.ayah;
 
   return (

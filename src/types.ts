@@ -36,7 +36,7 @@ export interface Qiraat {
   name: string;
 }
 
-export type ViewMode = 'search' | 'browse' | 'duas' | 'qibla' | 'tasbih' | 'ai-hub' | 'bookmarks' | 'calendar' | 'ai-chat' | 'image_generator';
+export type ViewMode = 'search' | 'browse' | 'duas' | 'qibla' | 'tasbih' | 'prayer_times' | 'ai-hub' | 'bookmarks' | 'calendar' | 'ai-chat' | 'image_generator';
 
 export interface RecitationSettings {
   pitch: number;

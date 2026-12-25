@@ -947,25 +947,10 @@ export type AIConfig = {
   enableWebSearch?: boolean;
   enableDeepThinking?: boolean;
   allowProviderFallback?: boolean;
+  clientTimezone?: string;
 };
 
 export const getSystemInstruction = (): string => {
-  const now = new Date();
-  let dateStr = "";
-  try {
-    dateStr = now.toLocaleDateString('ar-EG', { 
-      weekday: 'long', 
-      year: 'numeric', 
-      month: 'long', 
-      day: 'numeric', 
-      hour: '2-digit', 
-      minute: '2-digit',
-      timeZoneName: 'short'
-    });
-  } catch (e) {
-    dateStr = now.toString();
-  }
-
   return `
 تعليمات هامة للنموذج:
 1. تجنب التكرار: لا تكرر المعلومات التي سبق ذكرها في المحادثة أو ضمن نفس الإجابة.
@@ -973,7 +958,7 @@ export const getSystemInstruction = (): string => {
 3. الحفاظ على السياق: حافظ دائماً على سياق المحادثة كاملاً، حتى لو تغير النموذج. ابنِ على النقاط السابقة.
 4. الدقة والضبط: قدم أوصافاً ومعلومات دقيقة ومضبوطة في جميع الأوقات.
 5. الأسلوب الروحاني والعلمي: حافظ على أسلوب محترم وروحاني وعلمي يليق بتطبيق قرآني.
-6. الزمن الفعلي للمستخدم: التاريخ والوقت الفعلي الحالي الآن هو: ${dateStr}. استخدم هذه المعلومة الزمنية إذا سألك المستخدم عن الوقت، التاريخ، اليوم، أو أحداث مرتبطة بالزمن الحالي لتجيب بدقة زمنية تامة وبطريقة طبيعية.
+6. الوقت والتاريخ الفعلي: يُمنع منعاً باتاً تخمين أو افتراض الوقت أو التاريخ أو اليوم الحالي من ذاكرتك. متى أردت ذكر الوقت أو التاريخ أو الاستشهاد بالزمن الحالي أو الإجابة عن أي سؤال يرتبط بالزمن الحالي، يجب عليك استدعاء أداة get_current_time الفعلية أولاً ثم الاعتماد على نتيجتها فقط.
 `;
 };
 
@@ -1116,10 +1101,11 @@ export const callAI = async (provider: AIProviderKey, messages: AIMessage[], cus
   for (const model of modelsToTry) {
     try {
       if (provider === 'gemini') {
+        const clientTimezone = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined;
         const response = await fetch('/api/gemini/generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ apiKey, model, messages: enhancedMessages, config })
+          body: JSON.stringify({ apiKey, model, messages: enhancedMessages, config: { ...config, clientTimezone: config?.clientTimezone || clientTimezone } })
         });
         if (!response.ok) {
           const err = await response.json().catch(() => ({}));
@@ -1268,10 +1254,11 @@ export const callAIStream = async (provider: AIProviderKey, messages: AIMessage[
 
   for (const model of modelsToTry) {
     try {
+      const clientTimezone = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined;
       const response = await fetch('/api/gemini/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ apiKey, model, messages: enhancedMessages, config })
+        body: JSON.stringify({ apiKey, model, messages: enhancedMessages, config: { ...config, clientTimezone: config?.clientTimezone || clientTimezone } })
       });
 
       if (!response.ok) {

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { RefreshCw, Settings2, Moon, Sun, Share2, Copy } from 'lucide-react';
+import { RefreshCw, Moon, Sun, Share2, Copy } from 'lucide-react';
 import { ReadAloud } from './ReadAloud';
+import { safeLocalStorageGet, safeLocalStorageSet } from '../lib/utils';
 
 const NAMES_OF_ALLAH = [
   "الرحمن", "الرحيم", "الملك", "القدوس", "السلام", "المؤمن", "المهيمن", "العزيز", "الجبار", "المتكبر",
@@ -111,12 +112,15 @@ const TAZEEM_PHRASES = [
 type TasbihMode = 'names' | 'tasbih' | 'istighfar' | 'tazeem';
 
 export const TasbihSection: React.FC = () => {
-  const [mode, setMode] = useState<TasbihMode>('names');
+  const [mode, setMode] = useState<TasbihMode>(() => (safeLocalStorageGet('tasbih_mode') as TasbihMode) || 'names');
   const [count, setCount] = useState(0);
   const [shuffledList, setShuffledList] = useState<string[]>([]);
   const [currentItem, setCurrentItem] = useState('');
   const [isAnimating, setIsAnimating] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
+
+  useEffect(() => {
+    safeLocalStorageSet('tasbih_mode', mode);
+  }, [mode]);
 
   const shuffle = (array: string[]) => {
     const newArr = [...array];
@@ -180,15 +184,8 @@ export const TasbihSection: React.FC = () => {
   return (
     <div className="flex flex-col items-center justify-center py-6 sm:py-10 px-3 relative">
       {/* Header Controls */}
-      <div className="w-full max-w-2xl flex justify-between items-center mb-8 bg-white/95 dark:bg-[#171412]/95 p-4 sm:p-5 rounded-2xl border border-amber-200/50 dark:border-amber-900/40 shadow-sm">
+      <div className="w-full max-w-2xl flex justify-between items-center mb-5 bg-white/95 dark:bg-[#171412]/95 p-4 sm:p-5 rounded-2xl border border-amber-200/50 dark:border-amber-900/40 shadow-sm">
         <div className="flex gap-1.5">
-          <button
-            onClick={() => setShowSettings(!showSettings)}
-            className={`w-9 h-9 flex items-center justify-center rounded-xl border transition-colors ${showSettings ? 'bg-amber-700 border-amber-700 text-white' : 'bg-amber-50 dark:bg-amber-900/30 border-amber-200/50 dark:border-amber-800/40 text-amber-800 dark:text-amber-200 hover:bg-amber-100'}`}
-            title="اختر نوع الذكر"
-          >
-            <Settings2 size={17} />
-          </button>
           {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
             <button
               onClick={() => {
@@ -221,47 +218,38 @@ export const TasbihSection: React.FC = () => {
         </button>
       </div>
 
-      {/* Mode Selector Strip (always easy 1-tap switch or toggled) */}
-      <AnimatePresence>
-        {showSettings && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            className="w-full max-w-xl mb-8 overflow-hidden"
-          >
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 bg-white/95 dark:bg-[#171412]/95 rounded-2xl border border-amber-200/50 dark:border-amber-900/40 shadow-sm">
-              {[
-                { id: 'names', label: 'الأسماء الحسنى' },
-                { id: 'tasbih', label: 'تسبيح' },
-                { id: 'istighfar', label: 'استغفار' },
-                { id: 'tazeem', label: 'تعظيم' }
-              ].map((m) => (
-                <button
-                  key={m.id}
-                  onClick={() => { setMode(m.id as TasbihMode); setShowSettings(false); }}
-                  className={`py-2.5 px-3 rounded-xl font-semibold text-xs sm:text-sm transition-colors ${mode === m.id ? 'bg-amber-700 text-white' : 'bg-amber-50/70 dark:bg-amber-900/20 text-amber-900 dark:text-amber-100 hover:bg-amber-100'}`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Mode Selector Strip (always 1-tap accessible) */}
+      <div className="w-full max-w-xl mb-8">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-2 bg-white/95 dark:bg-[#171412]/95 rounded-2xl border border-amber-200/50 dark:border-amber-900/40 shadow-sm">
+          {[
+            { id: 'names', label: 'الأسماء الحسنى' },
+            { id: 'tasbih', label: 'تسبيح' },
+            { id: 'istighfar', label: 'استغفار' },
+            { id: 'tazeem', label: 'تعظيم' }
+          ].map((m) => (
+            <button
+              key={m.id}
+              onClick={() => setMode(m.id as TasbihMode)}
+              className={`py-2 px-3 rounded-xl font-bold text-xs sm:text-sm transition-colors ${mode === m.id ? 'bg-amber-700 text-white shadow-xs' : 'bg-amber-50/70 dark:bg-amber-900/20 text-amber-900 dark:text-amber-100 hover:bg-amber-100 dark:hover:bg-amber-900/40'}`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
-      {/* Responsive Tasbih Display (fits 375px+ mobile screens cleanly) */}
-      <div className="relative w-[300px] h-[300px] sm:w-[340px] sm:h-[340px] flex items-center justify-center mb-12">
-        <div className="absolute inset-2 rounded-full border-2 border-dashed border-amber-900/10 dark:border-amber-100/10" />
+      {/* Responsive Tasbih Display (fits 320px+ mobile screens cleanly without bead clipping) */}
+      <div className="relative w-[300px] h-[300px] sm:w-[330px] sm:h-[330px] flex items-center justify-center mb-12">
+        <div className="absolute inset-4 rounded-full border-2 border-dashed border-amber-900/10 dark:border-amber-100/10" />
 
         {Array.from({ length: 33 }).map((_, i) => {
           const angle = (i / 33) * 360 + rotation;
           const isActive = i === Math.floor(count % 33);
-          const radius = 136;
+          const radius = 128;
           return (
             <div
               key={i}
-              className={`absolute w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full transition-transform duration-200 ${isActive ? 'bg-amber-600 scale-150 z-20 ring-2 ring-white dark:ring-stone-900 shadow-md' : 'bg-amber-800/25 dark:bg-amber-200/20'}`}
+              className={`absolute w-3.5 h-3.5 rounded-full transition-transform duration-200 ${isActive ? 'bg-amber-600 scale-150 z-20 ring-2 ring-white dark:ring-stone-900 shadow-md' : 'bg-amber-800/25 dark:bg-amber-200/20'}`}
               style={{
                 left: `calc(50% + ${Math.cos((angle * Math.PI) / 180) * radius}px - 7px)`,
                 top: `calc(50% + ${Math.sin((angle * Math.PI) / 180) * radius}px - 7px)`,

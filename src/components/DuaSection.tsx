@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Volume2, Square, Heart, Search, Copy, Share2, Sparkles, Loader2 } from 'lucide-react';
+import { Volume2, Square, Heart, Search, Copy, Share2, Sparkles, Loader2, X } from 'lucide-react';
 import { ReadAloud } from './ReadAloud';
 import { generateDua } from '../services/aiService';
 import { safeLocalStorageGet, safeLocalStorageSet } from '../lib/utils';
@@ -146,23 +146,44 @@ const DUAS: Dua[] = [
 
 export const DuaSection = ({ speakText, stopSpeaking, isSpeaking }: { speakText: (t: string) => void, stopSpeaking: () => void, isSpeaking: boolean }) => {
   const [search, setSearch] = useState(() => safeLocalStorageGet('dua_search_draft') || '');
+  const [selectedCategory, setSelectedCategory] = useState<string>('الكل');
   const [activeDua, setActiveDua] = useState<number | string | null>(null);
-  const [duaOfTheDay, setDuaOfTheDay] = useState<Dua | null>(null);
+  const [duaOfTheDay, setDuaOfTheDay] = useState<Dua | null>(() => {
+    try {
+      const todayKey = `dua_of_day_${new Date().toISOString().slice(0, 10)}`;
+      const cached = safeLocalStorageGet(todayKey);
+      return cached ? JSON.parse(cached) : null;
+    } catch {
+      return null;
+    }
+  });
   const [isGeneratingDua, setIsGeneratingDua] = useState(false);
 
   useEffect(() => {
     safeLocalStorageSet('dua_search_draft', search);
   }, [search]);
 
-  const fetchDuaOfTheDay = async () => {
+  const fetchDuaOfTheDay = async (force = false) => {
+    const todayKey = `dua_of_day_${new Date().toISOString().slice(0, 10)}`;
+    if (!force) {
+      const cached = safeLocalStorageGet(todayKey);
+      if (cached) {
+        try {
+          setDuaOfTheDay(JSON.parse(cached));
+          return;
+        } catch {}
+      }
+    }
     setIsGeneratingDua(true);
     try {
       const generated = await generateDua('gemini');
-      setDuaOfTheDay({
+      const nextDua: Dua = {
         id: Date.now(),
         ...generated,
         category: 'دعاء اليوم'
-      });
+      };
+      setDuaOfTheDay(nextDua);
+      safeLocalStorageSet(todayKey, JSON.stringify(nextDua));
     } catch (e) {
       console.error("Failed to generate dua:", e);
     } finally {
@@ -171,7 +192,7 @@ export const DuaSection = ({ speakText, stopSpeaking, isSpeaking }: { speakText:
   };
 
   useEffect(() => {
-    fetchDuaOfTheDay();
+    fetchDuaOfTheDay(false);
   }, []);
 
   const getCurrentTimeCategory = () => {
@@ -186,11 +207,17 @@ export const DuaSection = ({ speakText, stopSpeaking, isSpeaking }: { speakText:
 
   const allDuas = duaOfTheDay ? [duaOfTheDay, ...DUAS] : DUAS;
 
-  const filteredDuas = allDuas.filter(d => 
-    (d.title && typeof d.title === 'string' && d.title.includes(search)) || 
-    (d.arabic && typeof d.arabic === 'string' && d.arabic.includes(search)) || 
-    (d.category && typeof d.category === 'string' && d.category.includes(search))
-  ).sort((a, b) => {
+  const categories = ['الكل', 'أذكار الصباح', 'أذكار المساء', 'أذكار النوم', 'الاستغفار والتوبة', 'الحماية والتحصين'];
+
+  const filteredDuas = allDuas.filter(d => {
+    const matchesCategory = selectedCategory === 'الكل' || d.category === selectedCategory || (selectedCategory === 'الكل');
+    const matchesSearch = !search.trim() || (
+      (d.title && typeof d.title === 'string' && d.title.includes(search)) || 
+      (d.arabic && typeof d.arabic === 'string' && d.arabic.includes(search)) || 
+      (d.category && typeof d.category === 'string' && d.category.includes(search))
+    );
+    return matchesCategory && matchesSearch;
+  }).sort((a, b) => {
     if (a.category === 'دعاء اليوم') return -1;
     if (b.category === 'دعاء اليوم') return 1;
     if (a.category === timeCategory && b.category !== timeCategory) return -1;
@@ -200,11 +227,12 @@ export const DuaSection = ({ speakText, stopSpeaking, isSpeaking }: { speakText:
 
   const handleRandomDua = () => {
     const randomDua = allDuas[Math.floor(Math.random() * allDuas.length)];
+    setSelectedCategory('الكل');
     setSearch(randomDua.title);
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white/95 dark:bg-[#171412]/95 p-5 sm:p-6 rounded-2xl border border-amber-200/50 dark:border-amber-900/40 shadow-sm">
         <div className="text-right">
           <h2 className="text-2xl sm:text-3xl font-bold text-amber-950 dark:text-amber-50 font-kufi">الأدعية المأثورة</h2>
@@ -212,7 +240,7 @@ export const DuaSection = ({ speakText, stopSpeaking, isSpeaking }: { speakText:
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
-            onClick={fetchDuaOfTheDay}
+            onClick={() => fetchDuaOfTheDay(true)}
             disabled={isGeneratingDua}
             className="h-10 inline-flex items-center gap-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition-colors active:scale-95 font-semibold text-xs sm:text-sm disabled:opacity-50 whitespace-nowrap"
           >
@@ -229,21 +257,60 @@ export const DuaSection = ({ speakText, stopSpeaking, isSpeaking }: { speakText:
         </div>
       </div>
 
-      <div className="relative max-w-2xl mx-auto">
-        <div className="absolute right-4 top-1/2 -translate-y-1/2 text-amber-600/70 dark:text-amber-400/70 pointer-events-none">
-          <Search size={18} />
+      <div className="space-y-3 max-w-3xl mx-auto">
+        <div className="relative">
+          <div className="absolute right-4 top-1/2 -translate-y-1/2 text-amber-600/70 dark:text-amber-400/70 pointer-events-none">
+            <Search size={18} />
+          </div>
+          <input
+            type="text"
+            placeholder="ابحث عن دعاء بالاسم أو المحتوى..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full pr-11 pl-10 py-3 bg-white/95 dark:bg-[#171412]/95 rounded-xl shadow-sm border border-amber-200/60 dark:border-amber-900/50 text-base text-amber-950 dark:text-amber-50 font-medium text-right focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 outline-none transition-colors placeholder:text-amber-900/40 dark:placeholder:text-amber-100/35"
+            dir="rtl"
+            lang="ar"
+          />
+          {search && (
+            <button
+              onClick={() => setSearch('')}
+              className="absolute left-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg flex items-center justify-center text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+              title="مسح البحث"
+            >
+              <X size={15} />
+            </button>
+          )}
         </div>
-        <input
-          type="text"
-          placeholder="ابحث عن دعاء بالاسم أو المحتوى..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full pr-11 pl-4 py-3 bg-white/95 dark:bg-[#171412]/95 rounded-xl shadow-sm border border-amber-200/60 dark:border-amber-900/50 text-base text-amber-950 dark:text-amber-50 font-medium text-right focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 outline-none transition-colors placeholder:text-amber-900/40 dark:placeholder:text-amber-100/35"
-          dir="rtl"
-          lang="ar"
-        />
+
+        <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-0.5">
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              onClick={() => setSelectedCategory(cat)}
+              className={`h-8 px-3 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 border transition-colors ${
+                selectedCategory === cat
+                  ? 'bg-amber-700 text-white border-amber-700 shadow-xs'
+                  : 'bg-white/90 dark:bg-[#171412]/90 text-amber-900/80 dark:text-amber-100/80 border-amber-200/60 dark:border-amber-900/40 hover:bg-amber-50 dark:hover:bg-amber-900/30'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
       </div>
 
+      {filteredDuas.length === 0 ? (
+        <div className="bg-white/95 dark:bg-[#171412]/95 p-10 rounded-2xl border border-amber-200/50 dark:border-amber-900/40 text-center space-y-3 max-w-xl mx-auto">
+          <Heart size={32} className="mx-auto text-amber-400" />
+          <p className="text-base font-bold text-amber-950 dark:text-amber-100">لا توجد أدعية مطابقة لبحثك</p>
+          <button
+            onClick={() => { setSearch(''); setSelectedCategory('الكل'); }}
+            className="h-9 px-4 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold transition-colors"
+          >
+            عرض جميع الأدعية
+          </button>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
         {filteredDuas.map((dua) => (
           <div
@@ -343,6 +410,7 @@ export const DuaSection = ({ speakText, stopSpeaking, isSpeaking }: { speakText:
           </div>
         ))}
       </div>
+      )}
     </div>
   );
 };

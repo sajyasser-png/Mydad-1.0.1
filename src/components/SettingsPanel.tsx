@@ -86,7 +86,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       list[0] ||
       '';
     if (saved) setSelectedChatModel(saved);
-  }, [provider]);
+  }, [provider, show]);
 
   React.useEffect(() => {
     const handleUpdate = () => {
@@ -323,7 +323,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   placeholder={`أدخل مفتاح ${AI_PROVIDERS[provider].name} (أو اتركه فارغاً للمفتاح المدمج)`}
                   value={apiKeyInput}
                   onChange={(e) => onApiKeyChange(e.target.value)}
-                  className="w-full h-10 px-3 text-sm rounded-xl border border-amber-200 dark:border-amber-800/70 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none bg-white dark:bg-[#141210] text-amber-950 dark:text-amber-50 placeholder:text-amber-900/30 dark:placeholder:text-amber-100/30"
+                  className="w-full h-10 pl-3 pr-16 text-sm rounded-xl border border-amber-200 dark:border-amber-800/70 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none bg-white dark:bg-[#141210] text-amber-950 dark:text-amber-50 placeholder:text-amber-900/30 dark:placeholder:text-amber-100/30"
                   dir="ltr"
                 />
                 {apiKeyInput.trim() && (

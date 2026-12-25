@@ -159,6 +159,15 @@ export const SpiritualVision: React.FC<SpiritualVisionProps> = ({ text, onClose 
     }
   };
 
+  useEffect(() => {
+    if (!text) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [text, onClose]);
+
   if (!text) return null;
 
   return (
@@ -167,7 +176,10 @@ export const SpiritualVision: React.FC<SpiritualVisionProps> = ({ text, onClose 
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/75 backdrop-blur-md"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+        className="fixed inset-0 z-[150] flex items-center justify-center p-4 sm:p-6 bg-black/75 backdrop-blur-md"
       >
         <motion.div
           initial={{ scale: 0.96, opacity: 0, y: 12 }}
